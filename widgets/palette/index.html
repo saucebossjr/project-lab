@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Palette Maker</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column; font-family:system-ui,-apple-system,sans-serif; background:#0f1115; color:#e8eaf0; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; gap:12px; flex-wrap:wrap; }
+  header a { color:#9aa1b2; text-decoration:none; }
+  header p { margin:0; color:#9aa1b2; font-size:.9rem; }
+  button.gen { background:#7cf29c; color:#0b0d10; border:0; padding:9px 18px; border-radius:999px; font-weight:600; cursor:pointer; }
+  .palette { flex:1; display:flex; }
+  .swatch { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; padding-bottom:40px; gap:10px; cursor:pointer; transition:flex .2s; }
+  .swatch:hover { flex:1.15; }
+  .hex { font-family:ui-monospace,Menlo,monospace; font-size:1.2rem; font-weight:600; letter-spacing:.04em; }
+  .lock { background:rgba(0,0,0,.15); border:0; border-radius:8px; padding:6px 10px; font-size:1.1rem; cursor:pointer; color:inherit; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#171a21; padding:10px 18px; border-radius:999px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  @media (max-width:640px) { .palette { flex-direction:column; } .swatch { flex-direction:row; justify-content:center; padding:0; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="../../">← All projects</a>
+  <p>Press <b>space</b> for new colors · click a color to copy it · 🔓 locks it</p>
+  <button class="gen" id="gen">Generate</button>
+</header>
+<div class="palette" id="palette"></div>
+<div class="toast" id="toast"></div>
+<script>
+  const N = 5;
+  let colors = Array.from({ length: N }, () => ({ hex: "#000000", locked: false }));
+
+  function hslToHex(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, "0");
+    return `#${f(0)}${f(8)}${f(4)}`;
+  }
+  function textColor(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#111" : "#fff";
+  }
+  // Harmonious palettes: pick a base hue and spread around it
+  function generate() {
+    const base = Math.random() * 360;
+    const spread = [0, 30, 60, 180, 210][Math.floor(Math.random() * 5)] || 25;
+    colors = colors.map((c, i) => c.locked ? c : {
+      hex: hslToHex((base + i * (spread / (N - 1)) + Math.random() * 12) % 360, 45 + Math.random() * 40, 30 + i * 12 + Math.random() * 6),
+      locked: false
+    });
+    render();
+  }
+  function render() {
+    document.getElementById("palette").innerHTML = colors.map((c, i) => `
+      <div class="swatch" data-i="${i}" style="background:${c.hex};color:${textColor(c.hex)}">
+        <span class="hex">${c.hex.toUpperCase()}</span>
+        <button class="lock" data-lock="${i}" aria-label="Lock color">${c.locked ? "🔒" : "🔓"}</button>
+      </div>`).join("");
+  }
+  function toast(msg) {
+    const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1200);
+  }
+  document.getElementById("palette").addEventListener("click", e => {
+    const lock = e.target.closest("[data-lock]");
+    if (lock) { const c = colors[lock.dataset.lock]; c.locked = !c.locked; return render(); }
+    const sw = e.target.closest(".swatch");
+    if (sw) {
+      const hex = colors[sw.dataset.i].hex.toUpperCase();
+      (navigator.clipboard ? navigator.clipboard.writeText(hex) : Promise.reject()).then(() => toast(`Copied ${hex}`), () => toast(hex));
+    }
+  });
+  document.addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); generate(); } });
+  document.getElementById("gen").onclick = generate;
+  generate();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus Timer</title>
+<style>
+  :root { --bg:#0f1115; --text:#e8eaf0; --muted:#9aa1b2; --work:#7cf29c; --break:#5ec8ff; --line:#262b36; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
+  .back { position:fixed; top:16px; left:20px; color:var(--muted); text-decoration:none; }
+  .app { text-align:center; }
+  .modes { display:flex; gap:8px; justify-content:center; margin-bottom:28px; }
+  .modes button { background:none; border:1px solid var(--line); color:var(--muted); padding:8px 16px; border-radius:999px; cursor:pointer; font-size:.95rem; }
+  .modes button.on { color:var(--text); border-color:var(--c); }
+  .ring { position:relative; width:280px; height:280px; margin:0 auto; }
+  svg { transform:rotate(-90deg); }
+  .track { stroke:var(--line); }
+  .bar { stroke:var(--c); transition:stroke-dashoffset .5s linear; stroke-linecap:round; }
+  .time { position:absolute; inset:0; display:grid; place-items:center; font-size:4rem; font-variant-numeric:tabular-nums; font-weight:600; letter-spacing:-.02em; }
+  .controls { display:flex; gap:12px; justify-content:center; margin-top:28px; }
+  .controls button { padding:12px 26px; border-radius:999px; font-size:1rem; font-weight:600; cursor:pointer; border:1px solid var(--c); }
+  #go { background:var(--c); color:#0b0d10; }
+  #reset { background:none; color:var(--text); border-color:var(--line); }
+  .done { color:var(--muted); margin-top:20px; }
+</style>
+</head>
+<body>
+<a class="back" href="../../">← All projects</a>
+<div class="app" id="app" style="--c:var(--work)">
+  <div class="modes">
+    <button data-min="25" data-color="--work" class="on">Focus 25</button>
+    <button data-min="5" data-color="--break">Short 5</button>
+    <button data-min="15" data-color="--break">Long 15</button>
+  </div>
+  <div class="ring">
+    <svg width="280" height="280" viewBox="0 0 280 280">
+      <circle class="track" cx="140" cy="140" r="126" fill="none" stroke-width="10"/>
+      <circle class="bar" id="bar" cx="140" cy="140" r="126" fill="none" stroke-width="10"/>
+    </svg>
+    <div class="time" id="time">25:00</div>
+  </div>
+  <div class="controls">
+    <button id="go">Start</button>
+    <button id="reset">Reset</button>
+  </div>
+  <p class="done">Sessions completed: <strong id="count">0</strong></p>
+</div>
+<script>
+  const C = 2 * Math.PI * 126;
+  const bar = document.getElementById("bar"), timeEl = document.getElementById("time");
+  const go = document.getElementById("go"), app = document.getElementById("app");
+  bar.style.strokeDasharray = C;
+  let total = 25 * 60, left = total, timer = null, sessions = 0, endAt = 0;
+
+  function draw() {
+    const m = String(Math.floor(left / 60)).padStart(2, "0"), s = String(left % 60).padStart(2, "0");
+    timeEl.textContent = `${m}:${s}`;
+    document.title = `${m}:${s} · Focus Timer`;
+    bar.style.strokeDashoffset = C * (1 - left / total);
+  }
+  function chime() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [660, 880, 990].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+        const t = ctx.currentTime + i * 0.25;
+        g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+        o.start(t); o.stop(t + 0.6);
+      });
+    } catch (e) {}
+  }
+  function stop() { clearInterval(timer); timer = null; go.textContent = "Start"; }
+  function tick() {
+    left = Math.max(0, Math.round((endAt - Date.now()) / 1000));
+    draw();
+    if (left === 0) { stop(); chime(); if (total === 25 * 60) document.getElementById("count").textContent = ++sessions; }
+  }
+  go.onclick = () => {
+    if (timer) return stop();
+    if (left === 0) left = total;
+    endAt = Date.now() + left * 1000;
+    timer = setInterval(tick, 250); go.textContent = "Pause";
+  };
+  document.getElementById("reset").onclick = () => { stop(); left = total; draw(); };
+  document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".modes button").forEach(x => x.classList.remove("on"));
+    b.classList.add("on"); app.style.setProperty("--c", `var(${b.dataset.color})`);
+    stop(); total = left = b.dataset.min * 60; draw();
+  });
+  draw();
+</script>
+</body>
+</html>

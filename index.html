@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Project Lab</title>
+  <meta name="description" content="Open-source projects and widgets. Free to use, fork, and remix.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">open source · MIT licensed</p>
+      <h1>Project <span>Lab</span></h1>
+      <p class="lede">A shelf of small tools, widgets, and experiments. Click one to try it, or look at the source to see how it works and remix it.</p>
+      <div class="hero-links">
+        <a class="btn" href="#gallery">Browse projects</a>
+        <a class="btn ghost" id="repoLink" href="#" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="gallery">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search projects…" aria-label="Search projects">
+      <div id="tags" class="tags" role="group" aria-label="Filter by tag"></div>
+    </div>
+    <p id="count" class="count"></p>
+    <div id="grid" class="grid"></div>
+    <p id="empty" class="empty" hidden>Nothing matches that search.</p>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Everything here is open source under the MIT License. Fork it, change it, and share what you make.</p>
+  </footer>
+
+  <script src="js/projects.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
