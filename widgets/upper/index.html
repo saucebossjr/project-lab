@@ -83,11 +83,12 @@ svg.body{width:100%;max-width:340px;height:auto;display:block;margin:12px auto}
 <body>
 <header><h1 id="title">Workout</h1><button id="me">Who are you?</button></header>
 <section id="v-work">
-<p class="sub">Seated or lying. Alternate the two days.</p>
-<div class="seg"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button></div>
+<p class="sub">Three days, in order: chest + tris, back + bis, legs.</p>
+<div class="seg"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button><button id="tC">Legs</button></div>
 <details class="card"><summary>Read before lifting</summary>
 <p class="cue" style="margin-top:8px">If you're coming back from an injury, get the OK from your doctor or PT first and stay within what they allow. Have your partner help with dumbbells, plates and pins when you need it.</p>
 <p class="cue" style="margin-top:8px">Shoulders: stop on sharp pain, clicking or a slipping feeling. No dips, nothing behind the neck, don't stretch deep at the bottom. Leave 2 reps in the tank.</p>
+<p class="cue" style="margin-top:8px">Legs: build up slowly, set the safety pins just below your lowest rep, and have your partner spot squats. Stop on sharp pain. Leave 2 reps in the tank.</p>
 <p class="cue" style="margin-top:8px">Add weight (smallest step) once you hit the top of the rep range on every set with clean form. Log each dumbbell's weight, not the pair.</p>
 </details>
 <details class="card" id="warm"><summary>Warm-up (5 min)</summary></details>
@@ -115,7 +116,15 @@ B:[
 ["rev","Reverse pec deck",3,"12-15",60,"Light. Stop when arms are in line with your shoulders."],
 ["cg","Close-grip pulldown",3,"10-12",90,"Palms facing each other. Don't let your shoulders get yanked up at the top."],
 ["bc","Biceps curl machine",3,"10-12",75,"Upper arms stay on the pad. Don't slam into the bottom."],
-["ham","Seated hammer curl",3,"10-12",60,"Sit upright, no swinging. Partner hands you the bells."]]};
+["ham","Seated hammer curl",3,"10-12",60,"Sit upright, no swinging. Partner hands you the bells."]],
+C:[
+["sq","Barbell squat",4,"5-8",150,"Safety pins just below your lowest rep. Brace, sit between your hips, knees track over toes. Partner spots. Log the plates plus the bar."],
+["rdl","Romanian deadlift",3,"6-10",120,"Bar stays against your legs, hips go back, back stays flat. Stop where your hamstrings stretch, not at the floor."],
+["lp","Leg press",3,"10-15",120,"Feet shoulder width. Lower until your hips are about to tuck, don't let your lower back peel off the pad. Don't slam the lockout."],
+["lc","Seated leg curl",3,"10-15",75,"Pad snug above the heels, hips down. Slow on the way back up."],
+["le","Leg extension",3,"10-15",75,"Pause for a second at the top. Control the way down."],
+["cr","Calf raise",4,"12-20",60,"Full stretch at the bottom, pause at the top. Standing or seated, log which one in your own head and keep it the same."]]};
+const NAMES={A:"Chest + Tris",B:"Back + Bis",C:"Legs"};
 const WARM=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let S={day:"A",draft:{},last:{},log:[],warm:[]};
@@ -127,7 +136,7 @@ $("#rest span").textContent=left>0?"Rest "+Math.floor(left/60)+":"+String(left%6
 setInterval(tick,500);
 $("#rest button").onclick=()=>{end=0;tick()};
 function render(){
-$("#tA").className=S.day=="A"?"on":"";$("#tB").className=S.day=="B"?"on":"";
+for(const d of "ABC")$("#t"+d).className=S.day==d?"on":"";
 const list=$("#list");list.textContent="";
 for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
  const c=el("div","card"),h=el("h2",null,name);h.append(el("span",null,n+" x "+reps));c.append(h,el("p","cue",cue));
@@ -146,20 +155,20 @@ for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
  list.append(c)}
 const log=$("#log");log.textContent="";
 if(!S.log.length)log.append(el("p",null,"Nothing yet."));
-for(const w of S.log){const d=el("details");d.append(el("summary",null,w.date+" · "+(w.day=="A"?"Chest + Tris":"Back + Bis")));
+for(const w of S.log){const d=el("details");d.append(el("summary",null,w.date+" · "+(NAMES[w.day]||w.day)));
  for(const [id,name] of DAYS[w.day]){const s=w.sets[id];if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
  d.style.marginTop="10px";log.append(d)}
 }
 WARM.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);$("#warm").append(l)});
-for(const d of ["A","B"])$("#t"+d).onclick=()=>{S.day=d;save();render()};
+for(const d of ["A","B","C"])$("#t"+d).onclick=()=>{S.day=d;save();render()};
 $("#finish").onclick=()=>{
  const sets={};for(const [id] of DAYS[S.day]){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
  sheet("Save this workout?","Save Workout",()=>{
  S.log.unshift({date:new Date().toLocaleDateString(),day:S.day,sets});Object.assign(S.last,sets);
  for(const [id] of DAYS[S.day])delete S.draft[id];
- S.day=S.day=="A"?"B":"A";S.warm=[];end=0;save();
- document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0)})};
+ S.day={A:"B",B:"C",C:"A"}[S.day]||"A";S.warm=[];end=0;save();
+ document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync()})};
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
  if(ok){const b=el("button",null,ok);b.onclick=()=>{o.remove();run()};box.append(b)}

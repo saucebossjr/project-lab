@@ -1,5 +1,5 @@
 // Leaderboard, 1v1 and ranks. Body weight stays in localStorage and is never shared.
-const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine"};
+const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine",sq:"Barbell squat",rdl:"Romanian deadlift",lp:"Leg press"};
 // One-rep max as a multiple of body weight: Novice..Elite cutoffs start at index 1.
 // Source: strengthlevel.com standards pages, read 2026-12-11. Dumbbell lifts are per dumbbell.
 const GROUPS=[
@@ -105,32 +105,93 @@ function renderRanks(){
   box.append(c)}
  box.append(el("p","sub","Compared with people who log lifts on Strength Level, not everyone. Elite there is roughly the top 5%."))}
 
-let players=null,view={lift:"sm",a:"",b:""};
+// ---- encryption: AES-256-GCM. The key is built into the app, so there is nothing to type. ----
+// The source is public, so this keeps the data files unreadable on GitHub but is not secret from anyone who reads this file.
+const pass=()=>"bc94b06417407b06f37a3a020841bfb80cffd4388d8f75d9";
+const enc8=s=>new TextEncoder().encode(s);
+const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64u=a=>{let t="";for(const b of a)t+=String.fromCharCode(b);return btoa(t)};
+let keyCache=null;
+async function key(){
+ const p=pass();if(!p)throw "No key.";
+ if(keyCache&&keyCache[0]==p)return keyCache[1];
+ const base=await crypto.subtle.importKey("raw",enc8(p),"PBKDF2",false,["deriveKey"]);
+ const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:enc8("saucebossjr/project-lab upper v1"),iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ keyCache=[p,k];return k}
+// the player id is bound in as associated data, so one player's file can't be swapped for another's
+async function seal(id,obj){
+ const iv=crypto.getRandomValues(new Uint8Array(12)),k=await key();
+ const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc8(id)},k,enc8(JSON.stringify(obj)));
+ return {v:1,i:b64u(iv),c:b64u(new Uint8Array(ct))}}
+async function unseal(id,f){
+ const k=await key();
+ const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(f.i),additionalData:enc8(id)},k,u8(f.c));
+ return JSON.parse(new TextDecoder().decode(pt))}
+
+let players=null,view={lift:"sm",a:"",b:""},sources={};
+// players/sources.json maps a player id to "owner/repo" holding <id>.json at its root, for people who can't write to this repo
+const REPO=r=>typeof r=="string"&&/^[\w.-]+\/[\w.-]+$/.test(r)?r:"";
 async function load(){
  const get=async f=>{const r=await fetch("players/"+f,{cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
+ const remote=async(repo,f)=>{const r=await fetch("https://api.github.com/repos/"+repo+"/contents/"+f,{headers:{Accept:"application/vnd.github.raw+json"},cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
  const ids=await get("index.json");
- const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>get(i+".json").then(p=>({id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{}})).catch(()=>null)));
+ sources=await get("sources.json").catch(()=>({}));
+ const fetchOne=async i=>{const s=REPO(sources[i]);const p=s?await remote(s,i+".json").catch(()=>null):null;return p||get(i+".json")};
+ const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fetchOne(i).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{},locked:!!p.locked}}).catch(()=>null)));
  return all.filter(Boolean)}
+
+// ---- sync: write my own stats file straight to GitHub with a token kept on this phone ----
+const token=()=>{try{return localStorage.upperToken||""}catch(e){return ""}};
+const target=id=>{const s=REPO(sources[id]);return s?{repo:s,path:id+".json"}:{repo:"saucebossjr/project-lab",path:"widgets/upper/players/"+id+".json"}};
+const b64=s=>b64u(enc8(s));
+function myStats(){
+ const id=slug((S.me||{}).name||""),lifts=mine(),ranks={};
+ if(!id)throw "Pick who you are first.";
+ if(!Object.keys(lifts).length)throw "Finish a workout first.";
+ for(const g of GROUPS){const n=rankOf(g,lifts);if(n)ranks[g[0]]=n}
+ return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,ranks}}
+async function publish(){
+ await key();
+ players=await load();
+ const st=myStats(),t=target(st.id),url="https://api.github.com/repos/"+t.repo+"/contents/"+t.path;
+ const h={Authorization:"Bearer "+token(),Accept:"application/vnd.github+json"};
+ const cur=await fetch(url,{headers:h,cache:"no-cache"});
+ if(cur.status==401)throw "GitHub rejected the token. Make a new one.";
+ if(!cur.ok&&cur.status!=404)throw "GitHub said "+cur.status+".";
+ const old=cur.ok?await cur.json():null,sha=old&&old.sha,{id,...data}=st;
+ // never overwrite a file this passphrase can't open
+ if(old){try{const f=JSON.parse(new TextDecoder().decode(u8(old.content.replace(/\s/g,""))));if(f&&f.c)await unseal(id,f)}catch(e){throw "Your existing file can't be decrypted, so I won't overwrite it."}}
+ const file=await seal(id,data);
+ const r=await fetch(url,{method:"PUT",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({message:"Update "+id+" stats",content:b64(JSON.stringify(file)+"\n"),sha})});
+ if(r.status==403||r.status==404)throw "No permission. The token needs to write to "+t.repo+".";
+ if(!r.ok)throw "GitHub said "+r.status+".";
+ players=await load()}
+function autoSync(){if(token())publish().then(()=>{if(!$("#v-board").hidden)renderBoard()}).catch(()=>{})}
 
 function shareCard(){
  S.me=S.me||{name:"",sex:"",bw:""};
- const c=card("Share my stats");c.append(el("p","cue","Copy, then paste to your Claude. Only your nickname, lifts and ranks are included. The site is public."));
+ const c=card("Share my stats");c.append(el("p","cue","The site is public, but stats are encrypted before they leave this phone. Never body weight."));
  c.append(el("p","last","Sharing as "+(S.me.name||"(pick who you are up top)")));
  const b=el("button","done-btn","Copy my stats"),note=el("p","cue"),out=el("textarea");out.hidden=true;out.rows=6;out.style.width="100%";
  b.style.marginTop="12px";
  b.onclick=async()=>{
-  const id=slug(S.me.name),lifts=mine(),ranks={};
-  if(!id){note.textContent="Pick who you are first.";return}
-  if(!Object.keys(lifts).length){note.textContent="Finish a workout first.";return}
-  for(const g of GROUPS){const n=rankOf(g,lifts);if(n)ranks[g[0]]=n}
-  const text="Update my stats on the gym leaderboard. Repo saucebossjr/project-lab, follow widgets/upper/players/README.md.\n"+JSON.stringify({id,name:S.me.name.trim(),updated:new Date().toLocaleDateString('en-CA'),lifts,ranks});
+  let text;
+  try{const st=myStats(),{id,...data}=st;text="Update my stats on the gym leaderboard. Repo saucebossjr/project-lab, follow widgets/upper/players/README.md.\n"+JSON.stringify({id,enc:await seal(id,data)})}catch(e){note.textContent=String(e);return}
   try{await navigator.clipboard.writeText(text);note.textContent="Copied. Paste it to your Claude."}
   catch(e){out.hidden=false;out.value=text;out.select();note.textContent="Select and copy the text below."}};
- c.append(b,note,out);return c}
+ const t=el("input");t.type="password";t.placeholder="GitHub token (stays on this phone)";t.value=token();t.autocomplete="off";
+ t.onchange=()=>{try{localStorage.upperToken=t.value.trim()}catch(e){}};
+ const sy=el("button","done-btn","Sync now");
+ sy.onclick=async()=>{t.onchange();sy.disabled=true;note.textContent="Syncing...";
+  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();note.textContent="Synced. You're on the board.";renderBoard()}
+  catch(e){note.textContent=String(e&&e.message||e);sy.disabled=false}};
+ const l=el("p","last","Sync after each workout happens on its own once a token is saved.");
+ c.append(field("Sync with a token",t),sy,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
 
 function renderBoard(){
  const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
  box.append(bodyMap(mine()));
+ if(players&&players.some(p=>p.locked)){const c=card("Locked");c.append(el("p","cue","Some files could not be decrypted."));box.append(c)}
  if(!players){box.append(el("p","sub","Loading..."),shareCard());return}
  if(!players.length){const c=card("No one yet");c.append(el("p","cue","Share your stats below to get on the board."));box.append(c,shareCard());return}
  const lift=view.lift,pounds=(p,k="best")=>e1(p.lifts[lift]&&p.lifts[lift][k]);
