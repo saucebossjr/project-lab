@@ -130,22 +130,19 @@ async function unseal(id,f){
  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(f.i),additionalData:enc8(id)},k,u8(f.c));
  return JSON.parse(new TextDecoder().decode(pt))}
 
-let players=null,view={lift:"sm",a:"",b:""},sources={};
-// players/sources.json maps a player id to "owner/repo" holding <id>.json at its root, for people who can't write to this repo
-const REPO=r=>typeof r=="string"&&/^[\w.-]+\/[\w.-]+$/.test(r)?r:"";
+let players=null,view={lift:"sm",a:"",b:""};
 async function load(){
  const get=async f=>{const r=await fetch("players/"+f,{cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
- const remote=async(repo,f)=>{const r=await fetch("https://api.github.com/repos/"+repo+"/contents/"+f,{headers:{Accept:"application/vnd.github.raw+json"},cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
+ // GitHub's API read is fresh, while the published site can lag a minute or two behind a sync
+ const fresh=async f=>{const r=await fetch("https://api.github.com/repos/saucebossjr/project-lab/contents/widgets/upper/players/"+f,{headers:{Accept:"application/vnd.github.raw+json"},cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
  const ids=await get("index.json");
- sources=await get("sources.json").catch(()=>({}));
- const fetchOne=async i=>{const s=REPO(sources[i]);const p=s?await remote(s,i+".json").catch(()=>null):null;return p||get(i+".json")};
- const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fetchOne(i).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{},log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
+ const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fresh(i+".json").catch(()=>get(i+".json")).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{},log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
  return all.filter(Boolean)}
 
 // ---- sync: write my own stats file straight to GitHub with a token kept on this phone ----
 let syncMsg="";
 const token=()=>{try{return localStorage.upperToken||""}catch(e){return ""}};
-const target=id=>{const s=REPO(sources[id]);return s?{repo:s,path:id+".json"}:{repo:"saucebossjr/project-lab",path:"widgets/upper/players/"+id+".json"}};
+const target=id=>({repo:"saucebossjr/project-lab",path:"widgets/upper/players/"+id+".json"});
 const b64=s=>b64u(enc8(s));
 function myStats(){
  const id=slug((S.me||{}).name||""),lifts=mine(),ranks={};
