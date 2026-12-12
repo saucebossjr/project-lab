@@ -49,7 +49,8 @@ function choose(name){
  S.me=Object.assign({sex:"",bw:""},S.me,{name});save();
  document.querySelectorAll("#warm input").forEach((c,i)=>c.checked=!!S.warm[i]);render()}
 function refresh(){
- const h=$("#synchint");if(h)h.hidden=!!token();
+ const h=$("#synchint");
+ if(h){const has=!!token();h.hidden=has&&!syncErr;h.textContent=has?"Your last sync failed: "+syncErr+" Tap to open Sync and try again.":"Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub."}
  $("#me").textContent=(S.me&&S.me.name)||"Who are you?";
  if(!$("#v-board").hidden)renderBoard();
  if(!$("#v-ranks").hidden)renderRanks()}
@@ -192,7 +193,8 @@ async function restore(){
  const me=players.find(p=>p.id==id);
  if(!me||me.locked||!me.log.length)throw "Nothing saved on GitHub for you yet.";
  const n=mergeLog(me.log);render();return n}
-function autoSync(){if(token())publish().then(()=>{if(!$("#v-board").hidden)renderBoard()}).catch(()=>{})}
+let syncErr="";
+function autoSync(){if(token())publish().then(()=>{syncErr="";refresh();if(!$("#v-board").hidden)renderBoard()}).catch(e=>{const m=String(e&&e.message||e);if(!/^Finish a workout/.test(m)){syncErr=m;refresh()}})}
 
 // step-by-step token setup, with GitHub pages that fill in what they can
 function syncGuide(){
@@ -224,7 +226,7 @@ function shareCard(){
  t.onchange=()=>{try{localStorage.upperToken=t.value.trim()}catch(e){}tokState();refresh()};tokState();
  const sy=el("button","done-btn","Sync now");
  sy.onclick=async()=>{t.onchange();sy.disabled=true;syncMsg=note.textContent="Syncing...";
-  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();syncMsg="Synced. You're on the board.";renderBoard()}
+  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();syncErr="";syncMsg="Synced. You're on the board.";renderBoard()}
   catch(e){syncMsg=note.textContent=String(e&&e.message||e);sy.disabled=false}};
  const rs=el("button",null,"Restore my history from GitHub");rs.style.marginBottom="8px";
  rs.onclick=async()=>{rs.disabled=true;syncMsg=note.textContent="Restoring...";
