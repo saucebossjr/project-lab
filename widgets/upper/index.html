@@ -175,7 +175,7 @@ function nudge(id,range,prev){
  if(reps.every(r=>r>=hi)){const w=top+(STEP[id]||5);return {add:1,w:String(w),r:String(lo),text:"add weight, "+w+" lb x "+lo+" or more"}}
  const r=Math.min(hi,Math.min(...reps)+1);return {add:0,w:String(top),r:String(r),text:"stay at "+top+" lb and get "+r+" reps on each set"}}
 const WARM_UP=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
-const WARM_LOW=["Bike or brisk walk, 3 min","Bodyweight squats, 10 reps","Hip circles and leg swings, 10 each side","Empty bar or very light first exercise, 8 reps","Medium first exercise, 5 reps"];
+const WARM_LOW=["Empty bar squats, 10 reps","Add a little weight, 5 reps","Add more, 3 reps","Then your first work set"];
 const LOWER=new Set(["sq","ssq","gsq","lp","rdl","dl","lc","llc","le","cr","ht"]);
 // the stripe: push coral, pull blue, legs green, arms amber, core gray
 const PLATE={push:"#ff7a6b",pull:"#5b9dff",legs:"#37c887",arms:"#f5b84a",core:"#c5ccd6"};
