@@ -44,7 +44,7 @@ const X=(id,n,reps,rest)=>[id,CAT[id][0],n,reps,rest,CAT[id][1]];
 // reps for a lighter, higher-rep version of the same day
 const hyp=d=>({name:d.name+" (high reps)",ex:d.ex.map(e=>[e[0],e[1],e[2],String(e[3]).replace(/\d+/g,m=>+m+4),Math.max(45,e[4]-30),e[5]])});
 
-const PUSH={name:"Push",ex:[X("bp",4,"4-6",180),X("dbp",3,"8-10",120),X("dsp",3,"8-10",90),X("pec",2,"12-15",60),X("lat",3,"12-15",60),X("tpd",3,"10-12",60)]};
+const PUSH={name:"Push",ex:[["dbp","Dumbbell bench press (warm-up)",2,"10-12",60,CAT.dbp[1]],X("bp",4,"4-6",180),X("dsp",3,"8-10",90),X("pec",2,"12-15",60),X("lat",3,"12-15",60),X("tpd",3,"10-12",60)]};
 const PULL={name:"Pull",ex:[X("brow",4,"5-8",150),X("dbr",3,"8-12",90),X("pd",3,"8-12",90),X("scr",2,"10-12",75),X("fp",3,"12-15",60),X("dcu",3,"8-12",60)]};
 const LEGS={name:"Legs",ex:[X("sq",3,"5-8",150),X("lp",3,"10-15",120),X("rdl",3,"8-10",120),X("lc",3,"10-15",75),X("cr",3,"12-15",60),X("le",2,"12-15",60)]};
 
