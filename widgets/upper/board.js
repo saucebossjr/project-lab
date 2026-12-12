@@ -142,6 +142,7 @@ async function load(){
  return all.filter(Boolean)}
 
 // ---- sync: write my own stats file straight to GitHub with a token kept on this phone ----
+let syncMsg="";
 const token=()=>{try{return localStorage.upperToken||""}catch(e){return ""}};
 const target=id=>{const s=REPO(sources[id]);return s?{repo:s,path:id+".json"}:{repo:"saucebossjr/project-lab",path:"widgets/upper/players/"+id+".json"}};
 const b64=s=>b64u(enc8(s));
@@ -169,6 +170,7 @@ async function publish(again){
  if(r.status==409&&!again)return publish(1); // another sync landed first: reread and try once more
  if(r.status==403||r.status==404)throw "No permission. The token needs to write to "+t.repo+".";
  if(!r.ok)throw "GitHub said "+r.status+".";
+ try{localStorage.upperSynced=Date.now()}catch(e){}
  players=await load()}
 function rebuildLast(){S.last={};for(const w of S.log)for(const id in w.sets)if(!S.last[id])S.last[id]=w.sets[id]}
 // merge a saved history into this phone's, skipping workouts I deleted on purpose
@@ -209,7 +211,7 @@ function shareCard(){
  S.me=S.me||{name:"",sex:"",bw:""};
  const c=card("Share my stats");c.append(el("p","cue","The site is public, but stats are encrypted before they leave this phone. Never body weight."));
  c.append(el("p","last","Sharing as "+(S.me.name||"(pick who you are up top)")));
- const b=el("button","done-btn","Copy my stats"),note=el("p","cue"),out=el("textarea");out.hidden=true;out.rows=6;out.style.width="100%";
+ const b=el("button","done-btn","Copy my stats"),note=el("p","cue",syncMsg),out=el("textarea");out.hidden=true;out.rows=6;out.style.width="100%";
  b.style.marginTop="12px";
  b.onclick=async()=>{
   let text;
@@ -221,14 +223,15 @@ function shareCard(){
  const tokState=()=>{tokNote.textContent=!t.value.trim()?"No token on this phone yet.":/^(github_pat_|ghp_)/.test(t.value.trim())?"Token saved on this phone.":"That doesn't look like a GitHub token. It should start with github_pat_ or ghp_."};
  t.onchange=()=>{try{localStorage.upperToken=t.value.trim()}catch(e){}tokState();refresh()};tokState();
  const sy=el("button","done-btn","Sync now");
- sy.onclick=async()=>{t.onchange();sy.disabled=true;note.textContent="Syncing...";
-  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();note.textContent="Synced. You're on the board.";renderBoard()}
-  catch(e){note.textContent=String(e&&e.message||e);sy.disabled=false}};
+ sy.onclick=async()=>{t.onchange();sy.disabled=true;syncMsg=note.textContent="Syncing...";
+  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();syncMsg="Synced. You're on the board.";renderBoard()}
+  catch(e){syncMsg=note.textContent=String(e&&e.message||e);sy.disabled=false}};
  const rs=el("button",null,"Restore my history from GitHub");rs.style.marginBottom="8px";
- rs.onclick=async()=>{rs.disabled=true;note.textContent="Restoring...";
-  try{const n=await restore();note.textContent=n?"Restored "+n+" workout"+(n==1?"":"s")+".":"Already up to date."}
-  catch(e){note.textContent=String(e&&e.message||e)}rs.disabled=false};
- const l=el("p","last","Sync after each workout happens on its own once a token is saved. It backs up your full history too.");
+ rs.onclick=async()=>{rs.disabled=true;syncMsg=note.textContent="Restoring...";
+  try{const n=await restore();syncMsg=note.textContent=n?"Restored "+n+" workout"+(n==1?"":"s")+".":"Already up to date."}
+  catch(e){syncMsg=note.textContent=String(e&&e.message||e)}rs.disabled=false};
+ let at=0;try{at=+localStorage.upperSynced||0}catch(e){}
+ const l=el("p","last",(at?"Last synced "+new Date(at).toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"})+". ":"Not synced yet. ")+"Sync after each workout happens on its own once a token is saved. It backs up your full history too.");
  c.append(syncGuide(),field("Sync with a token",t),tokNote,sy,rs,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
 
 // ---- PR alert and progress chart ----
