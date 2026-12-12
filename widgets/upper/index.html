@@ -84,6 +84,8 @@ svg.body{width:100%;max-width:340px;height:auto;display:block;margin:12px auto}
 <header><h1 id="title">Workout</h1><button id="me">Who are you?</button></header>
 <section id="v-work">
 <p class="sub">Three days, in order: chest + tris, back + bis, legs.</p>
+<p class="cue" id="wk"></p>
+<div id="editbar" class="card" hidden><p class="cue" id="edittext" style="margin:0 0 8px"></p><button id="editcancel">Cancel edit</button></div>
 <button id="synchint" class="card" hidden style="display:block;width:100%;text-align:left;color:#fff">Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub.</button>
 <div class="seg"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button><button id="tC">Legs</button></div>
 <details class="card"><summary>Read before lifting</summary>
@@ -153,8 +155,8 @@ for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
  const prev=S.last[id]||[];
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
  const nz=nudge(id,reps,prev);if(nz)c.append(el("p","last","Next: "+nz.text));
- const sets=S.draft[id]=S.draft[id]||[];
- for(let i=0;i<n;i++){
+ const sets=S.draft[id]=S.draft[id]||[],cnt=n+((S.extra||{})[id]||0);
+ for(let i=0;i<cnt;i++){
   const s=sets[i]=sets[i]||{w:"",r:"",ok:false},p=nz&&nz.add?{w:nz.w,r:nz.r}:prev[i]||{},row=el("div","set"+(s.ok?" ok":""));
   row.append(el("span","sub",i+1));
   for(const [k,ph] of [["w","lb"],["r","reps"]]){const inp=el("input");inp.inputMode=k=="w"?"decimal":"numeric";inp.placeholder=p[k]?p[k]+" "+ph:ph;inp.value=s[k];inp.setAttribute("aria-label",name+" set "+(i+1)+" "+ph);inp.oninput=()=>{s[k]=inp.value;save()};row.append(inp)}
@@ -163,25 +165,44 @@ for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
    if(s.ok){const f=row.querySelectorAll("input");["w","r"].forEach((k,j)=>{if(!s[k]&&p[k]){s[k]=p[k];f[j].value=p[k]}});end=Date.now()+rest*1000}else end=0;
    row.classList.toggle("ok",s.ok);save();tick()};
   row.append(b);c.append(row)}
+ const ab=el("button",null,"+ Add set");ab.style.marginTop="8px";
+ ab.onclick=()=>{S.extra=S.extra||{};S.extra[id]=(S.extra[id]||0)+1;save();render()};c.append(ab);
  list.append(c)}
+// week summary
+{const now=Date.now(),t=w=>+w.at||Date.parse(w.date)||0,n7=S.log.filter(w=>t(w)>now-7*864e5).length,last=S.log[0];
+ let m=n7+" workout"+(n7==1?"":"s")+" in the last 7 days.";
+ if(last&&t(last)){const d=Math.floor((now-t(last))/864e5);m+=" Last: "+(NAMES[last.day]||last.day)+", "+(d<1?"today":d==1?"yesterday":d+" days ago")+"."}
+ $("#wk").textContent=S.log.length?m:"No workouts logged yet."}
+// edit banner
+$("#editbar").hidden=S.editing==null;
+if(S.editing!=null&&S.log[S.editing])$("#edittext").textContent="Editing the "+(NAMES[S.log[S.editing].day]||"")+" workout from "+S.log[S.editing].date+". Finish saves over it."
 const log=$("#log");log.textContent="";
 if(!S.log.length)log.append(el("p",null,"Nothing yet."));
 S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+" · "+(NAMES[w.day]||w.day)));
  for(const [id,name] of DAYS[w.day]){const s=w.sets[id];if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
  const del=el("button",null,"Delete this workout");del.style.marginTop="8px";
- del.onclick=()=>sheet("Delete this workout? This can't be undone.","Delete",()=>{S.gone=(S.gone||[]).concat(logKey(S.log[wi])).slice(-300);S.log.splice(wi,1);rebuildLast();save();render();if(typeof autoSync=="function")autoSync()});
- d.append(del);d.style.marginTop="10px";log.append(d)})
+ del.onclick=()=>S.editing!=null?sheet("Finish or cancel the edit first."):sheet("Delete this workout? This can't be undone.","Delete",()=>{S.gone=(S.gone||[]).concat(logKey(S.log[wi])).slice(-300);S.log.splice(wi,1);rebuildLast();save();render();if(typeof autoSync=="function")autoSync()});
+ const ed=el("button",null,"Edit this workout");ed.style.marginTop="8px";ed.style.marginRight="8px";
+ ed.onclick=()=>{
+  if(Object.values(S.draft).some(a=>(a||[]).some(s=>s.ok)))return sheet("Finish or clear the workout you're logging first.");
+  S.prevDay=S.day;S.day=w.day;S.editing=wi;S.extra={};
+  for(const [id,,n] of DAYS[w.day]){const a=w.sets[id]||[];S.draft[id]=a.map(s=>({w:s.w,r:s.r,ok:true}));if(a.length>n)S.extra[id]=a.length-n}
+  save();render();scrollTo(0,0)};
+ d.append(ed,del);d.style.marginTop="10px";log.append(d)})
 }
 WARM.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);$("#warm").append(l)});
-for(const d of ["A","B","C"])$("#t"+d).onclick=()=>{S.day=d;save();render()};
+for(const d of ["A","B","C"])$("#t"+d).onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=d;save();render()};
+$("#editcancel").onclick=()=>{for(const [id] of DAYS[S.day])delete S.draft[id];S.extra={};S.day=S.prevDay||S.day;S.editing=null;save();render()};
 $("#finish").onclick=()=>{
  const sets={};for(const [id] of DAYS[S.day]){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
  sheet("Save this workout?","Save Workout",()=>{
  const pr=typeof prCheck=="function"?prCheck(sets):"";
- S.log.unshift({date:new Date().toLocaleDateString(),at:Date.now(),day:S.day,sets});Object.assign(S.last,sets);
- for(const [id] of DAYS[S.day])delete S.draft[id];
- S.day={A:"B",B:"C",C:"A"}[S.day]||"A";S.warm=[];end=0;save();
+ const entry={date:new Date().toLocaleDateString(),at:Date.now(),day:S.day,sets},old=S.editing!=null?S.log[S.editing]:null;
+ if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.day=S.prevDay||S.day;S.editing=null}
+ else{S.log.unshift(entry);Object.assign(S.last,sets)}
+ for(const [id] of DAYS[entry.day]){delete S.draft[id];if(S.extra)delete S.extra[id]}
+ if(!old)S.day={A:"B",B:"C",C:"A"}[S.day]||"A";S.warm=old?S.warm:[];end=0;save();
  document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();if(pr)sheet(pr)})};
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
