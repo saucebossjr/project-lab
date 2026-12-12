@@ -21,6 +21,15 @@ const SITE_REPO = "https://github.com/saucebossjr/project-lab";
 
 const PROJECTS = [
   {
+    title: "Upper Body Tracker",
+    desc: "Seated and lying upper body days (chest and triceps, back and biceps) with set checklists, weights and a rest timer.",
+    url: "widgets/upper/",
+    source: "widgets/upper/index.html",
+    tags: ["widget", "fitness"],
+    emoji: "🏋️",
+    date: "2026-12-11"
+  },
+  {
     title: "Focus Timer",
     desc: "A Pomodoro timer with work/break cycles, a progress ring, and a chime when time is up.",
     url: "widgets/pomodoro/",
