@@ -21,13 +21,13 @@ const SITE_REPO = "https://github.com/saucebossjr/project-lab";
 
 const PROJECTS = [
   {
-    title: "Upper Body Tracker",
-    desc: "Three days: chest and triceps, back and biceps, and legs. Set checklists, weights, a rest timer, and a leaderboard that syncs from the app.",
+    title: "Gym Log",
+    desc: "A two-person lifting log with eight workout plans, one exercise at a time, a rest timer, strength ranks by muscle, and a leaderboard that syncs encrypted to GitHub.",
     url: "widgets/upper/",
     source: "widgets/upper/index.html",
     tags: ["widget", "fitness"],
     emoji: "🏋️",
-    date: "2026-12-11"
+    date: "2026-12-12"
   },
   {
     title: "Focus Timer",
