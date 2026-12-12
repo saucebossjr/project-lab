@@ -32,14 +32,24 @@ label input{width:22px;height:22px;accent-color:#b69af7}
 #rest{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:492px;margin:auto;background:#2a2a35;border-radius:14px;padding:14px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
 #rest[hidden]{display:none}
 #log p{font-size:13px;color:#c5c5cf;margin-top:6px}
+.tabs button.on{background:#b69af7;color:#14101f}
+select,.field input{width:100%;font:inherit;color:#eee;background:#101014;border:1px solid #30303b;border-radius:10px;padding:9px;margin-top:6px;text-align:left}
+.field{display:block;margin-top:10px;font-size:13px;color:#9a9aa6}
+.line{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #30303b}
+.vs{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;padding:8px 0;border-top:1px solid #30303b;text-align:center;font-size:14px}
+.vs .win{color:#73d39b;font-weight:700}
+.chip{display:inline-block;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;margin:4px 4px 0 0;color:#0d0d10}
+.r0{background:#30303b;color:#c5c5cf}.r1{background:#9a9aa6}.r2{background:#73d39b}.r3{background:#6fb4ff}.r4{background:#b69af7}.r5{background:#ff6b6b}
 </style>
 </head>
 <body>
 <h1>Upper</h1>
+<nav class="tabs" id="nav"><button data-v="work" class="on">Workout</button><button data-v="board">Leaderboard</button><button data-v="ranks">Ranks</button></nav>
+<section id="v-work">
 <p class="sub">Seated or lying. Alternate the two days.</p>
 <div class="tabs"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button></div>
 <details class="card"><summary>Read before lifting</summary>
-<p class="cue" style="margin-top:8px">Injured leg: get the OK from your surgeon or PT first. Don't push, brace or stand on it beyond what they allow. Have your partner fetch and hand you dumbbells and set plates and pins.</p>
+<p class="cue" style="margin-top:8px">If you're coming back from an injury, get the OK from your doctor or PT first and stay within what they allow. Have your partner help with dumbbells, plates and pins when you need it.</p>
 <p class="cue" style="margin-top:8px">Shoulders: stop on sharp pain, clicking or a slipping feeling. No dips, nothing behind the neck, don't stretch deep at the bottom. Leave 2 reps in the tank.</p>
 <p class="cue" style="margin-top:8px">Add weight (smallest step) once you hit the top of the rep range on every set with clean form. Log each dumbbell's weight, not the pair.</p>
 </details>
@@ -47,18 +57,22 @@ label input{width:22px;height:22px;accent-color:#b69af7}
 <div id="list"></div>
 <button class="done-btn" id="finish">Finish workout</button>
 <details class="card"><summary>History</summary><div id="log"></div></details>
+</section>
+<section id="v-board" hidden></section>
+<section id="v-ranks" hidden></section>
 <div id="rest" hidden><span></span><button>Skip</button></div>
 <script>
 const DAYS={
 A:[
 ["cp","Chest press machine",4,"8-10",120,"Back and head on the pad. Stop when elbows are level with your body. Partner works any foot pedal."],
+["sm","Smith machine bench press",3,"8-10",120,"Set the safety stops just below chest height. Partner loads the plates. Log the plates plus the bar if you know its weight."],
 ["idb","Incline dumbbell press",3,"8-12",90,"Low incline, palms facing each other, elbows about 45 degrees out. Partner hands you the bells."],
 ["pec","Pec deck fly",3,"10-12",75,"Set the handles so your hands never go behind your shoulders."],
 ["lat","Seated lateral raise",3,"12-15",60,"Light. Stop at shoulder height."],
 ["tm","Triceps extension machine",3,"10-12",75,"Elbows stay on the pad or by your sides. Full lockout, slow return."],
 ["lte","Lying dumbbell triceps extension",3,"10-12",60,"Light, palms facing in. Only the elbows move."]],
 B:[
-["pd","Lat pulldown",4,"8-12",120,"Pull to upper chest, never behind the neck. Stay light enough that you don't need to brace your legs."],
+["pd","Lat pulldown",4,"8-12",120,"Pull to upper chest, never behind the neck. Stay light enough to keep your torso still."],
 ["row","Chest-supported row machine",4,"8-12",90,"Chest on the pad, squeeze shoulder blades. Don't push off your feet."],
 ["rev","Reverse pec deck",3,"12-15",60,"Light. Stop when arms are in line with your shoulders."],
 ["cg","Close-grip pulldown",3,"10-12",90,"Palms facing each other. Don't let your shoulders get yanked up at the top."],
@@ -111,5 +125,6 @@ $("#finish").onclick=()=>{
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script>
+<script src="board.js"></script>
 </body>
 </html>
