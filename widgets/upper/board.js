@@ -63,6 +63,7 @@ function refresh(){
  if(h){const has=!!token();h.hidden=has&&!syncErr;h.textContent=has?"Your last sync failed: "+syncErr+" Tap to open Sync and try again.":"Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub."}
  $("#me").textContent=(S.me&&S.me.name)||"Who are you?";
  if(!$("#v-board").hidden)renderBoard();
+ if(!$("#v-settings").hidden)renderSettings();
  if(!$("#v-ranks").hidden)renderRanks()}
 function showWho(){
  if($("#who"))$("#who").remove();
@@ -105,13 +106,23 @@ function bodyMap(lifts){
  c.append(pic);
  for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]),el("span","chip r"+n[g[0]],n[g[0]]?n[g[0]]+" of 5: "+TIERS[n[g[0]]]:"No rank yet"));c.append(l)}
  const key=el("div");key.style.marginTop="8px";for(let i=1;i<6;i++)key.append(el("span","chip r"+i,i+" "+TIERS[i]));c.append(key);
- if(!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=showWho;c.append(b)}
+ if(!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=openSettings;c.append(b)}
  return c}
+
+// settings: who you are, height and weight, and sync
+function openSettings(){
+ for(const x of document.querySelectorAll("#nav button")){x.classList.remove("on");$("#v-"+x.dataset.v).hidden=true}
+ $("#v-settings").hidden=false;$("#title").textContent="Settings";scrollTo(0,0);renderSettings()}
+function renderSettings(){
+ const box=$("#v-settings");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
+ const who=card("You");who.append(el("p","cue","Playing as "+(S.me.name||"nobody yet")+"."));
+ const sw=el("button",null,"Switch person");sw.style.marginTop="8px";sw.onclick=showWho;who.append(sw);
+ who.append(el("p","cue","Height and weight stay on this phone."),...profileFields(renderSettings));
+ box.append(who,shareCard())}
 
 function renderRanks(){
  const box=$("#v-ranks");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
- const set=card("About you");set.append(el("p","cue","Height and weight stay on this phone."),...profileFields(renderRanks));
- box.append(set);
+ if(!(+S.me.bw>0&&S.me.sex)){const set=card("Add your weight");set.append(el("p","cue","Ranks compare your lifts to your bodyweight."));const g=el("button","done-btn","Open Settings");g.onclick=openSettings;set.append(g);box.append(set)}
  const lifts=mine();
  for(const g of GROUPS){
   const b=bestOf(g,lifts),n=b.n,c=card(g[1]);
@@ -225,10 +236,10 @@ function syncGuide(){
 
 function shareCard(){
  S.me=S.me||{name:"",sex:"",bw:""};
- const c=card("Share my stats");c.append(el("p","cue","The site is public, but stats are encrypted before they leave this phone. Never body weight."));
+ const c=card("Sync");c.append(el("p","cue","The site is public, but stats are encrypted before they leave this phone. Never body weight."));
  c.append(el("p","last","Sharing as "+(S.me.name||"(pick who you are up top)")));
- const b=el("button","done-btn","Copy my stats"),note=el("p","cue",syncMsg),out=el("textarea");out.hidden=true;out.rows=6;out.style.width="100%";
- b.style.marginTop="12px";
+ const b=el("button",null,"Copy my stats"),note=el("p","cue",syncMsg),out=el("textarea");out.hidden=true;out.rows=6;out.style.width="100%";
+ b.style.cssText="display:block;width:100%;margin-top:12px";
  b.onclick=async()=>{
   let text;
   try{const st=myStats(),{id,...data}=st;text="Update my stats on the gym leaderboard. Repo saucebossjr/project-lab, follow widgets/upper/players/README.md.\n"+JSON.stringify({id,enc:await seal(id,data)})}catch(e){note.textContent=String(e);return}
@@ -240,9 +251,9 @@ function shareCard(){
  t.onchange=()=>{try{localStorage.upperToken=t.value.trim()}catch(e){}tokState();refresh()};tokState();
  const sy=el("button","done-btn","Sync now");
  sy.onclick=async()=>{t.onchange();sy.disabled=true;syncMsg=note.textContent="Syncing...";
-  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();syncErr="";syncMsg="Synced. You're on the board.";renderBoard()}
+  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();syncErr="";syncMsg="Synced. You're on the board.";refresh()}
   catch(e){syncMsg=note.textContent=String(e&&e.message||e);sy.disabled=false}};
- const rs=el("button",null,"Restore my history from GitHub");rs.style.cssText="display:block;width:100%;margin-bottom:8px";
+ const rs=el("button",null,"Restore my history from GitHub");rs.style.cssText="display:block;width:100%;margin:8px 0";
  rs.onclick=async()=>{rs.disabled=true;syncMsg=note.textContent="Restoring...";
   try{const n=await restore();syncMsg=note.textContent=n?"Restored "+n+" workout"+(n==1?"":"s")+".":"Already up to date."}
   catch(e){syncMsg=note.textContent=String(e&&e.message||e)}rs.disabled=false};
@@ -289,8 +300,8 @@ function renderBoard(){
  const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
  box.append(bodyMap(mine()));
  if(players&&players.some(p=>p.locked)){const c=card("Locked");c.append(el("p","cue","Some files could not be decrypted."));box.append(c)}
- if(!players){box.append(el("p","sub","Loading..."),shareCard());return}
- if(!players.length){const c=card("No one yet");c.append(el("p","cue","Share your stats below to get on the board."));box.append(c,shareCard());return}
+ if(!players){box.append(el("p","sub","Loading..."));return}
+ if(!players.length){const c=card("No one yet");c.append(el("p","cue","Open Settings, the gear at the top right, to sync your stats."));box.append(c);return}
  const lift=view.lift,pounds=(p,k="best")=>e1(p.lifts[lift]&&p.lifts[lift][k]);
  box.append(field("Lift",pick(Object.entries(LIFTS),lift,v=>{view.lift=v;renderBoard()})));
  const table=(title,score,fmt)=>{const c=card(title),rows=players.map(p=>[p,score(p)]).filter(r=>r[1]!=null).sort((x,y)=>y[1]-x[1]);
@@ -314,16 +325,17 @@ function renderBoard(){
   const h=el("div","vs");h.append(el("strong",null,score[0]),el("span","sub","lifts won"),el("strong",null,score[1]));duel.append(h,...rows);
   for(const p of [A,B]){const d=el("div");d.style.marginTop="10px";d.append(el("div",null,p.name));
    for(const g of GROUPS){const n=Math.min(5,Math.max(0,Math.floor(+p.ranks[g[0]])||0));d.append(chip(n,g[1]))}duel.append(d)}}
- box.append(duel,progressCard(),shareCard())}
+ box.append(duel,progressCard())}
 
 for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
  for(const x of document.querySelectorAll("#nav button")){x.classList.toggle("on",x==b);$("#v-"+x.dataset.v).hidden=x!=b}
- $("#title").textContent=b.textContent;scrollTo(0,0);
+ $("#v-settings").hidden=true;$("#title").textContent=b.textContent;scrollTo(0,0);
  if(b.dataset.v=="ranks")renderRanks();
  if(b.dataset.v=="board"){renderBoard();load().then(p=>{players=p;renderBoard()}).catch(()=>{players=players||[];renderBoard()})}};
 
 $("#me").onclick=showWho;
-$("#synchint").onclick=()=>$("#nav button[data-v=board]").click();
+$("#synchint").onclick=()=>openSettings();
+$("#gear").onclick=()=>{if(!$("#v-settings").hidden)$("#nav button[data-v=work]").click();else openSettings()};
 refresh();
 if(!(S.me&&S.me.name))showWho();
 load().then(p=>{players=p;refresh()}).catch(()=>{});
