@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Upper">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#101014">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Upper</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#101014;color:#eee;font:16px/1.4 -apple-system,system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 14px calc(120px + env(safe-area-inset-bottom));max-width:520px;margin:auto}
+h1{font-size:26px}
+.sub,.cue,.last{color:#9a9aa6;font-size:13px}
+.tabs{display:flex;gap:8px;margin:14px 0}
+button{font:inherit;color:inherit;background:#1b1b22;border:0;border-radius:12px;padding:11px;cursor:pointer}
+.tabs button{flex:1;font-weight:600}
+.tabs button.on,.done-btn{background:#b69af7;color:#14101f}
+.card{background:#1b1b22;border-radius:16px;padding:14px;margin-bottom:10px}
+.card h2{font-size:17px;display:flex;justify-content:space-between;gap:10px}
+.card h2 span{color:#b69af7;font-size:15px;white-space:nowrap}
+.set{display:grid;grid-template-columns:22px 1fr 1fr 48px;gap:8px;align-items:center;margin-top:8px}
+input{width:100%;font:inherit;font-size:17px;color:#eee;background:#101014;border:1px solid #30303b;border-radius:10px;padding:9px;text-align:center}
+.set button{background:#101014;border:1px solid #30303b;height:42px;padding:0;font-size:20px}
+.set.ok button{background:#73d39b;border-color:#73d39b;color:#08140d}
+details{margin-bottom:10px}summary{cursor:pointer;font-weight:600}
+label{display:flex;gap:10px;align-items:center;margin-top:10px}
+label input{width:22px;height:22px;accent-color:#b69af7}
+.done-btn{width:100%;font-weight:700;margin:6px 0 14px}
+#rest{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:492px;margin:auto;background:#2a2a35;border-radius:14px;padding:14px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+#rest[hidden]{display:none}
+#log p{font-size:13px;color:#c5c5cf;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>Upper</h1>
+<p class="sub">Seated or lying. Alternate the two days.</p>
+<div class="tabs"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button></div>
+<details class="card"><summary>Read before lifting</summary>
+<p class="cue" style="margin-top:8px">Injured leg: get the OK from your surgeon or PT first. Don't push, brace or stand on it beyond what they allow. Have your partner fetch and hand you dumbbells and set plates and pins.</p>
+<p class="cue" style="margin-top:8px">Shoulders: stop on sharp pain, clicking or a slipping feeling. No dips, nothing behind the neck, don't stretch deep at the bottom. Leave 2 reps in the tank.</p>
+<p class="cue" style="margin-top:8px">Add weight (smallest step) once you hit the top of the rep range on every set with clean form. Log each dumbbell's weight, not the pair.</p>
+</details>
+<details class="card" id="warm"><summary>Warm-up (5 min)</summary></details>
+<div id="list"></div>
+<button class="done-btn" id="finish">Finish workout</button>
+<details class="card"><summary>History</summary><div id="log"></div></details>
+<div id="rest" hidden><span></span><button>Skip</button></div>
+<script>
+const DAYS={
+A:[
+["cp","Chest press machine",4,"8-10",120,"Back and head on the pad. Stop when elbows are level with your body. Partner works any foot pedal."],
+["idb","Incline dumbbell press",3,"8-12",90,"Low incline, palms facing each other, elbows about 45 degrees out. Partner hands you the bells."],
+["pec","Pec deck fly",3,"10-12",75,"Set the handles so your hands never go behind your shoulders."],
+["lat","Seated lateral raise",3,"12-15",60,"Light. Stop at shoulder height."],
+["tm","Triceps extension machine",3,"10-12",75,"Elbows stay on the pad or by your sides. Full lockout, slow return."],
+["lte","Lying dumbbell triceps extension",3,"10-12",60,"Light, palms facing in. Only the elbows move."]],
+B:[
+["pd","Lat pulldown",4,"8-12",120,"Pull to upper chest, never behind the neck. Stay light enough that you don't need to brace your legs."],
+["row","Chest-supported row machine",4,"8-12",90,"Chest on the pad, squeeze shoulder blades. Don't push off your feet."],
+["rev","Reverse pec deck",3,"12-15",60,"Light. Stop when arms are in line with your shoulders."],
+["cg","Close-grip pulldown",3,"10-12",90,"Palms facing each other. Don't let your shoulders get yanked up at the top."],
+["bc","Biceps curl machine",3,"10-12",75,"Upper arms stay on the pad. Don't slam into the bottom."],
+["ham","Seated hammer curl",3,"10-12",60,"Sit upright, no swinging. Partner hands you the bells."]]};
+const WARM=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
+const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+let S={day:"A",draft:{},last:{},log:[],warm:[]};
+try{Object.assign(S,JSON.parse(localStorage.upper||"{}"))}catch(e){}
+const save=()=>{try{localStorage.upper=JSON.stringify(S)}catch(e){}};
+let end=0;
+function tick(){const left=Math.ceil((end-Date.now())/1000);$("#rest").hidden=!end;if(!end)return;
+$("#rest span").textContent=left>0?"Rest "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Go. Next set."}
+setInterval(tick,500);
+$("#rest button").onclick=()=>{end=0;tick()};
+function render(){
+$("#tA").className=S.day=="A"?"on":"";$("#tB").className=S.day=="B"?"on":"";
+const list=$("#list");list.textContent="";
+for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
+ const c=el("div","card"),h=el("h2",null,name);h.append(el("span",null,n+" x "+reps));c.append(h,el("p","cue",cue));
+ const prev=S.last[id]||[];
+ if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
+ const sets=S.draft[id]=S.draft[id]||[];
+ for(let i=0;i<n;i++){
+  const s=sets[i]=sets[i]||{w:"",r:"",ok:false},p=prev[i]||{},row=el("div","set"+(s.ok?" ok":""));
+  row.append(el("span","sub",i+1));
+  for(const [k,ph] of [["w","lb"],["r","reps"]]){const inp=el("input");inp.inputMode="decimal";inp.placeholder=p[k]?p[k]+" "+ph:ph;inp.value=s[k];inp.setAttribute("aria-label",name+" set "+(i+1)+" "+ph);inp.oninput=()=>{s[k]=inp.value;save()};row.append(inp)}
+  const b=el("button",null,"✓");b.setAttribute("aria-label","Set done");
+  b.onclick=()=>{s.ok=!s.ok;
+   if(s.ok){const f=row.querySelectorAll("input");["w","r"].forEach((k,j)=>{if(!s[k]&&p[k]){s[k]=p[k];f[j].value=p[k]}});end=Date.now()+rest*1000}else end=0;
+   row.classList.toggle("ok",s.ok);save();tick()};
+  row.append(b);c.append(row)}
+ list.append(c)}
+const log=$("#log");log.textContent="";
+if(!S.log.length)log.append(el("p",null,"Nothing yet."));
+for(const w of S.log){const d=el("details");d.append(el("summary",null,w.date+" · "+(w.day=="A"?"Chest + Tris":"Back + Bis")));
+ for(const [id,name] of DAYS[w.day]){const s=w.sets[id];if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
+ d.style.marginTop="10px";log.append(d)}
+}
+WARM.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);$("#warm").append(l)});
+for(const d of ["A","B"])$("#t"+d).onclick=()=>{S.day=d;save();render()};
+$("#finish").onclick=()=>{
+ const sets={};for(const [id] of DAYS[S.day]){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
+ if(!Object.keys(sets).length)return alert("Check off at least one set first.");
+ if(!confirm("Save this workout?"))return;
+ S.log.unshift({date:new Date().toLocaleDateString(),day:S.day,sets});Object.assign(S.last,sets);
+ for(const [id] of DAYS[S.day])delete S.draft[id];
+ S.day=S.day=="A"?"B":"A";S.warm=[];end=0;save();
+ document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0)};
+render();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
