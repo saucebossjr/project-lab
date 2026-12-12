@@ -13,5 +13,3 @@ A player pastes `{"id":..., "enc":{...}}` from the app. `enc` is the encrypted f
 ## App sync
 
 The app writes a player's file itself, encrypted (AES-256-GCM, key built into the app), using a GitHub token pasted once in Leaderboard. It syncs after each saved workout. The key is in public source, so this keeps the files unreadable on GitHub but is not secret from anyone who reads board.js.
-
-`sources.json` maps a player id to an `owner/repo` that holds `<id>.json` at its root. Use it for anyone who can't write to this repo, since a fine-grained token only reaches repos its owner owns. Without an entry the file is `players/<id>.json` here.
