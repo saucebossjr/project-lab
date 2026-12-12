@@ -177,10 +177,11 @@ $("#finish").onclick=()=>{
  const sets={};for(const [id] of DAYS[S.day]){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
  sheet("Save this workout?","Save Workout",()=>{
- S.log.unshift({date:new Date().toLocaleDateString(),day:S.day,sets});Object.assign(S.last,sets);
+ const pr=typeof prCheck=="function"?prCheck(sets):"";
+ S.log.unshift({date:new Date().toLocaleDateString(),at:Date.now(),day:S.day,sets});Object.assign(S.last,sets);
  for(const [id] of DAYS[S.day])delete S.draft[id];
  S.day={A:"B",B:"C",C:"A"}[S.day]||"A";S.warm=[];end=0;save();
- document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync()})};
+ document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();if(pr)sheet(pr)})};
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
  if(ok){const b=el("button",null,ok);b.onclick=()=>{o.remove();run()};box.append(b)}

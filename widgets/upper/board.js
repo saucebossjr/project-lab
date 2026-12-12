@@ -178,7 +178,7 @@ function mergeLog(list){
  for(const w of list||[]){
   if(!w||!/^[ABC]$/.test(w.day)||!w.sets||typeof w.sets!="object")continue;
   const sets={};for(const x in w.sets)if(ids.has(x)&&Array.isArray(w.sets[x]))sets[x]=w.sets[x].slice(0,12).map(s=>({w:num(s&&s.w),r:num(s&&s.r)}));
-  const c={date:String(w.date).slice(0,20),day:w.day,sets},k=logKey(c);
+  const c={date:String(w.date).slice(0,20),day:w.day,sets},k=logKey(c);if(+w.at>0)c.at=+w.at;
   if(!have.has(k)&&!gone.has(k)){S.log.push(c);have.add(k);n++}}
  if(n){rebuildLast();save()}
  return n}
@@ -215,6 +215,41 @@ function shareCard(){
  const l=el("p","last","Sync after each workout happens on its own once a token is saved. It backs up your full history too.");
  c.append(field("Sync with a token",t),sy,rs,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
 
+// ---- PR alert and progress chart ----
+const exName=id=>LIFTS[id]||((Object.values(DAYS).flat().find(x=>x[0]==id)||[])[1])||id;
+function prCheck(sets){
+ const best=mine(),out=[];
+ for(const id in sets){const old=best[id]&&e1(best[id].best),now=e1(topSet(sets[id]));
+  if(old&&now>old+1e-9)out.push(exName(id)+" "+Math.round(now)+" lb est. max, up from "+Math.round(old))}
+ return out.length?"New PR"+(out.length>1?"s":"")+": "+out.join("; ")+".":""}
+const entryTime=w=>+w.at||Date.parse(w.date)||0;
+function seriesFor(lift){
+ const my=slug((S.me||{}).name||""),COL=["#0a84ff","#ff453a","#30d158","#bf5af2"];
+ const list=(players||[]).map(p=>({id:p.id,name:p.name,log:p.id==my?S.log:p.log}));
+ if(my&&!list.some(x=>x.id==my))list.push({id:my,name:S.me.name,log:S.log});
+ list.sort((a,b)=>(b.id==my)-(a.id==my)); // me first, so my line keeps the same color
+ return list.map((x,i)=>({name:x.name,color:COL[i%4],pts:(x.log||[]).map(w=>[entryTime(w),e1(topSet(w.sets&&w.sets[lift]))]).filter(p=>p[0]>0&&p[1]>0).sort((a,b)=>a[0]-b[0])}))}
+function progressCard(){
+ const lift=view.lift,c=card("Progress: "+LIFTS[lift]),ser=seriesFor(lift),all=ser.flatMap(s=>s.pts);
+ if(!all.length){c.append(el("p","cue","No logged sets for this lift yet."));return c}
+ const W=320,H=190,L=34,R=10,T=10,B=22,ts=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+ let t0=Math.min(...ts),t1=Math.max(...ts);if(t1-t0<864e5*2){t0-=864e5;t1+=864e5}
+ const lo=Math.floor(Math.min(...ys)*.95/5)*5,hi=Math.ceil(Math.max(...ys)*1.05/5)*5;
+ const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=y=>T+(1-(y-lo)/((hi-lo)||1))*(H-T-B),f=n=>n.toFixed(1);
+ let g="";
+ for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3,y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${f(y)}" y2="${f(y)}" stroke="#3a3a3c" stroke-width="1"/><text x="${L-4}" y="${f(y+4)}" text-anchor="end" font-size="10" fill="#98989f">${Math.round(v)}</text>`}
+ const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"});
+ g+=`<text x="${L}" y="${H-6}" font-size="10" fill="#98989f">${day(t0)}</text><text x="${W-R}" y="${H-6}" text-anchor="end" font-size="10" fill="#98989f">${day(t1)}</text>`;
+ for(const s of ser){if(!s.pts.length)continue;
+  g+=`<polyline fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" points="${s.pts.map(p=>f(X(p[0]))+","+f(Y(p[1]))).join(" ")}"/>`+s.pts.map(p=>`<circle cx="${f(X(p[0]))}" cy="${f(Y(p[1]))}" r="3" fill="${s.color}"/>`).join("")}
+ const pic=el("div");pic.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Estimated max over time, one line per person">${g}</svg>`;
+ c.append(pic);
+ const key=el("div"),top=ser.map(s=>s.pts.length?Math.max(...s.pts.map(p=>p[1])):0);
+ ser.forEach((s,i)=>{const ch=el("span","chip",s.name+": "+(top[i]?Math.round(top[i])+" lb":"no data"));ch.style.borderLeft="6px solid "+s.color;ch.style.marginRight="6px";key.append(ch)});
+ c.append(key);
+ if(ser.length>=2&&top[0]&&top[1]){const d=Math.round(Math.abs(top[0]-top[1]));c.append(el("p","last",d?(top[0]>top[1]?ser[0].name:ser[1].name)+" leads by "+d+" lb est. max":"Dead even"))}
+ return c}
+
 function renderBoard(){
  const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
  box.append(bodyMap(mine()));
@@ -244,7 +279,7 @@ function renderBoard(){
   const h=el("div","vs");h.append(el("strong",null,score[0]),el("span","sub","lifts won"),el("strong",null,score[1]));duel.append(h,...rows);
   for(const p of [A,B]){const d=el("div");d.style.marginTop="10px";d.append(el("div",null,p.name));
    for(const g of GROUPS){const n=Math.min(5,Math.max(0,Math.floor(+p.ranks[g[0]])||0));d.append(chip(n,g[1]))}duel.append(d)}}
- box.append(duel,shareCard())}
+ box.append(duel,progressCard(),shareCard())}
 
 for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
  for(const x of document.querySelectorAll("#nav button")){x.classList.toggle("on",x==b);$("#v-"+x.dataset.v).hidden=x!=b}
