@@ -137,7 +137,7 @@ async function load(){
  const ids=await get("index.json");
  sources=await get("sources.json").catch(()=>({}));
  const fetchOne=async i=>{const s=REPO(sources[i]);const p=s?await remote(s,i+".json").catch(()=>null):null;return p||get(i+".json")};
- const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fetchOne(i).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{},locked:!!p.locked}}).catch(()=>null)));
+ const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fetchOne(i).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{},log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
  return all.filter(Boolean)}
 
 // ---- sync: write my own stats file straight to GitHub with a token kept on this phone ----
@@ -149,10 +149,12 @@ function myStats(){
  if(!id)throw "Pick who you are first.";
  if(!Object.keys(lifts).length)throw "Finish a workout first.";
  for(const g of GROUPS){const n=rankOf(g,lifts);if(n)ranks[g[0]]=n}
- return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,ranks}}
+ return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,ranks,log:(S.log||[]).slice(0,200)}}
 async function publish(){
  await key();
  players=await load();
+ const sid=slug((S.me||{}).name||""),saved=players.find(p=>p.id==sid);
+ if(saved&&!saved.locked)mergeLog(saved.log); // never overwrite a longer saved history with a shorter one
  const st=myStats(),t=target(st.id),url="https://api.github.com/repos/"+t.repo+"/contents/"+t.path;
  const h={Authorization:"Bearer "+token(),Accept:"application/vnd.github+json"};
  const cur=await fetch(url,{headers:h,cache:"no-cache"});
@@ -166,6 +168,26 @@ async function publish(){
  if(r.status==403||r.status==404)throw "No permission. The token needs to write to "+t.repo+".";
  if(!r.ok)throw "GitHub said "+r.status+".";
  players=await load()}
+function rebuildLast(){S.last={};for(const w of S.log)for(const id in w.sets)if(!S.last[id])S.last[id]=w.sets[id]}
+// merge a saved history into this phone's, skipping workouts I deleted on purpose
+const logKey=w=>w.date+"|"+w.day+"|"+JSON.stringify(w.sets);
+function mergeLog(list){
+ const ids=new Set(Object.values(DAYS).flat().map(x=>x[0])),num=v=>String(v==null?"":v).slice(0,8);
+ const have=new Set(S.log.map(logKey)),gone=new Set(S.gone||[]);let n=0;
+ for(const w of list||[]){
+  if(!w||!/^[ABC]$/.test(w.day)||!w.sets||typeof w.sets!="object")continue;
+  const sets={};for(const x in w.sets)if(ids.has(x)&&Array.isArray(w.sets[x]))sets[x]=w.sets[x].slice(0,12).map(s=>({w:num(s&&s.w),r:num(s&&s.r)}));
+  const c={date:String(w.date).slice(0,20),day:w.day,sets},k=logKey(c);
+  if(!have.has(k)&&!gone.has(k)){S.log.push(c);have.add(k);n++}}
+ if(n){rebuildLast();save()}
+ return n}
+// pull my saved history back from GitHub and merge it with what is on this phone
+async function restore(){
+ const id=slug((S.me||{}).name||"");if(!id)throw "Pick who you are first.";
+ await key();players=await load();
+ const me=players.find(p=>p.id==id);
+ if(!me||me.locked||!me.log.length)throw "Nothing saved on GitHub for you yet.";
+ const n=mergeLog(me.log);render();return n}
 function autoSync(){if(token())publish().then(()=>{if(!$("#v-board").hidden)renderBoard()}).catch(()=>{})}
 
 function shareCard(){
@@ -185,8 +207,12 @@ function shareCard(){
  sy.onclick=async()=>{t.onchange();sy.disabled=true;note.textContent="Syncing...";
   try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();note.textContent="Synced. You're on the board.";renderBoard()}
   catch(e){note.textContent=String(e&&e.message||e);sy.disabled=false}};
- const l=el("p","last","Sync after each workout happens on its own once a token is saved.");
- c.append(field("Sync with a token",t),sy,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
+ const rs=el("button",null,"Restore my history from GitHub");rs.style.marginBottom="8px";
+ rs.onclick=async()=>{rs.disabled=true;note.textContent="Restoring...";
+  try{const n=await restore();note.textContent=n?"Restored "+n+" workout"+(n==1?"":"s")+".":"Already up to date."}
+  catch(e){note.textContent=String(e&&e.message||e)}rs.disabled=false};
+ const l=el("p","last","Sync after each workout happens on its own once a token is saved. It backs up your full history too.");
+ c.append(field("Sync with a token",t),sy,rs,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
 
 function renderBoard(){
  const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};

@@ -155,9 +155,11 @@ for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
  list.append(c)}
 const log=$("#log");log.textContent="";
 if(!S.log.length)log.append(el("p",null,"Nothing yet."));
-for(const w of S.log){const d=el("details");d.append(el("summary",null,w.date+" · "+(NAMES[w.day]||w.day)));
+S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+" · "+(NAMES[w.day]||w.day)));
  for(const [id,name] of DAYS[w.day]){const s=w.sets[id];if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
- d.style.marginTop="10px";log.append(d)}
+ const del=el("button",null,"Delete this workout");del.style.marginTop="8px";
+ del.onclick=()=>sheet("Delete this workout? This can't be undone.","Delete",()=>{S.gone=(S.gone||[]).concat(logKey(S.log[wi])).slice(-300);S.log.splice(wi,1);rebuildLast();save();render();if(typeof autoSync=="function")autoSync()});
+ d.append(del);d.style.marginTop="10px";log.append(d)})
 }
 WARM.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);$("#warm").append(l)});
 for(const d of ["A","B","C"])$("#t"+d).onclick=()=>{S.day=d;save();render()};
