@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Upper">
+<meta name="apple-mobile-web-app-title" content="Gym Log">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0e1013">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icon.png">
-<title>Upper</title>
+<title>Gym Log</title>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--sep:rgba(84,84,88,.55);--dim:#98989f;--tint:#bf5af2;--green:#30d158}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -224,7 +224,7 @@ if(one){
  if(S.step>0){const bk=el("button",null,"Back");bk.onclick=()=>{S.step--;save();render();scrollTo(0,0)};nv.append(bk)}
  if(S.step<all.length-1){const nx=el("button","next","Next exercise");nx.onclick=()=>{S.step++;save();render();scrollTo(0,0)};nv.append(nx)}
 }
-for(const [id,name,n,reps,rest,cue] of (one?[all[S.step]]:all)){
+for(const [id,name,n,reps,rest] of (one?[all[S.step]]:all)){
  const c=el("div","card"),h=el("h2",null,name);c.style.borderLeft="6px solid "+plateColor(id);c.style.borderRadius="4px 12px 12px 4px";h.append(el("span",null,n+" x "+reps));c.append(h);
  if(MUS[id]){const [main,help]=MUS[id].split(" · ");c.append(el("p","last","Works "+main.toLowerCase()+(help?", with help from "+help:"")))}
  const prev=S.last[id]||[];
