@@ -3,14 +3,14 @@ const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pu
 // One-rep max as a multiple of body weight: the five numbers are the Beginner to Elite cutoffs.
 // Source: strengthlevel.com standards pages ("Bodyweight Ratio" tables, whole community), read 2026-12-11 and 2026-12-12.
 // Dumbbell lifts are per dumbbell. A group's rank is the best tier across the lifts listed for it.
-// Calf raises, triceps pushdowns and the machine presses have no weight standard yet, so they are tracked but not ranked.
+// Calf raises and the machine presses have no weight standard yet, so they are tracked but not ranked. The pushdown number is for any pushdown stack, so it is marked rough.
 // each group: [key, label, [[lift id, name, {m:[...],f:[...]}, rough?], ...], note]
 const GROUPS=[
 ["chest","Chest",[["bp","Barbell bench press",{m:[.5,1,1.25,1.5,2],f:[.3,.5,.75,1.1,1.45]}],["dbp","Dumbbell bench press",{m:[.2,.35,.5,.7,.9],f:[.1,.2,.3,.45,.6]}],["idb","Incline DB press",{m:[.25,.35,.5,.65,.85],f:[.1,.2,.3,.45,.55]}]]],
 ["back","Back",[["brow","Barbell row",{m:[.5,.75,1,1.5,1.75],f:[.3,.45,.7,.95,1.25]}],["dbr","One-arm dumbbell row",{m:[.2,.35,.55,.75,1],f:[.15,.25,.35,.45,.6]}],["pd","Lat pulldown",{m:[.5,.75,1,1.5,1.75],f:[.35,.5,.75,.95,1.25]},true]]],
 ["shoulders","Shoulders",[["ohp","Overhead press",{m:[.35,.55,.8,1.05,1.35],f:[.2,.35,.5,.7,.95]}],["dsp","Dumbbell shoulder press",{m:[.15,.25,.4,.55,.7],f:[.1,.15,.25,.35,.45]}],["lat","DB lateral raise",{m:[.05,.1,.2,.3,.45],f:[.05,.1,.15,.2,.3]}]]],
 ["biceps","Biceps",[["bcb","Barbell curl",{m:[.25,.4,.6,.8,1.05],f:[.1,.25,.4,.55,.75]}],["ham","Hammer curl",{m:[.1,.2,.3,.4,.55],f:[.1,.15,.2,.25,.35]}]]],
-["triceps","Triceps",[["lte","Lying DB triceps extension",{m:[.05,.15,.25,.4,.55],f:[.05,.1,.2,.3,.4]}]]],
+["triceps","Triceps",[["tpd","Triceps pushdown",{m:[.25,.45,.7,1.05,1.4],f:[.15,.25,.45,.7,.95]},true],["lte","Lying DB triceps extension",{m:[.05,.15,.25,.4,.55],f:[.05,.1,.2,.3,.4]}]]],
 ["quads","Quads",[["sq","Barbell squat",{m:[.75,1.25,1.75,2.25,2.75],f:[.5,.75,1.25,1.75,2.25]}],["lp","Leg press",{m:[1.25,2,2.75,4,5.25],f:[.75,1.5,2.25,3.25,4.5]},true]]],
 ["hams","Hamstrings + glutes",[["dl","Deadlift",{m:[1,1.5,2,2.5,3.25],f:[.75,1,1.5,2,2.5]}],["rdl","Romanian deadlift",{m:[.75,1,1.5,2,2.75],f:[.5,.75,1,1.5,2]}],["ht","Hip thrust",{m:[.5,1.25,1.75,2.75,3.75],f:[.5,1,1.75,2.5,3.25]}],["llc","Lying leg curl",{m:[.25,.5,.75,1.25,1.5],f:[.25,.4,.6,.85,1.1]}]]],
 ["calves","Calves",[],"Calf raises are tracked but not ranked yet. The source only has bodyweight rep standards."]];
