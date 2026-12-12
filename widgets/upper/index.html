@@ -117,7 +117,19 @@ function nudge(id,range,prev){
  const reps=prev.filter(s=>parseFloat(s.w)==top).map(s=>parseInt(s.r)||0);
  if(reps.every(r=>r>=hi)){const w=top+(STEP[id]||5);return {add:1,w:String(w),r:String(lo),text:"add weight, "+w+" lb x "+lo+" or more"}}
  const r=Math.min(hi,Math.min(...reps)+1);return {add:0,w:String(top),r:String(r),text:"stay at "+top+" lb and get "+r+" reps on each set"}}
-const WARM=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
+const WARM_UP=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
+const WARM_LOW=["Bike or brisk walk, 3 min","Bodyweight squats, 10 reps","Hip circles and leg swings, 10 each side","Empty bar or very light first exercise, 8 reps","Medium first exercise, 5 reps"];
+const LOWER=new Set(["sq","ssq","gsq","lp","rdl","dl","lc","llc","le","cr","ht"]);
+// plates per side, for barbell lifts, with a 45 lb bar
+const BARBELL=new Set(["bp","sq","brow","ohp","dl","rdl","bcb"]);
+function platesFor(w){w=parseFloat(w);if(!(w>=45))return"";if(w==45)return"Just the bar";let side=(w-45)/2;const out=[];
+ for(const q of [45,35,25,10,5,2.5])while(side>=q-1e-9){out.push(q);side-=q}
+ return side>.01?"":"Plates: "+out.join(" + ")+" each side (45 lb bar)"}
+// keep the screen on between sets
+let wake=null;
+async function keepAwake(){try{if("wakeLock" in navigator&&!wake){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}}catch(e){}}
+function letSleep(){try{if(wake)wake.release()}catch(e){}wake=null}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Object.values(S.draft).some(a=>(a||[]).some(x=>x.ok)))keepAwake()});
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let S={plan:"upper",day:"A",draft:{},last:{},log:[],warm:[]};
 try{Object.assign(S,JSON.parse(localStorage.upper||"{}"))}catch(e){}
@@ -129,7 +141,7 @@ setInterval(tick,500);
 $("#rest button").onclick=()=>{end=0;tick()};
 function render(){
 const pl=planOf(S.plan);if(!pl.days[S.day])S.day=Object.keys(pl.days)[0];
-$("#plandesc").textContent=pl.desc;
+$("#plandesc").textContent=pl.desc;renderWarm();
 const ps=$("#plan");if(!ps.options.length)for(const [k,q] of Object.entries(PLANS)){const o=el("option",null,q.name);o.value=k;ps.append(o)}
 ps.value=PLANS[S.plan]?S.plan:"upper";
 const dv=$("#days");dv.textContent="";
@@ -141,15 +153,20 @@ for(const [id,name,n,reps,rest,cue] of exs(S.plan,S.day)){
  if(MUS[id])c.append(el("p","last","Targets: "+MUS[id]));
  const prev=S.last[id]||[];
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
- const nz=nudge(id,reps,prev);if(nz)c.append(el("p","last","Next: "+nz.text));
+ const nz=nudge(id,reps,prev);
+ if(nz)c.append(el("p","last","Next: "+nz.text));
+ else if(!prev.length)c.append(el("p","last","First time: pick a weight you can do for "+reps+" reps with 2 left in the tank."));
+ const plh=el("p","last");if(BARBELL.has(id))c.append(plh);
+ const showPlates=v=>{plh.textContent=platesFor(v)};
  const sets=S.draft[id]=S.draft[id]||[],cnt=n+((S.extra||{})[id]||0);
  for(let i=0;i<cnt;i++){
   const s=sets[i]=sets[i]||{w:"",r:"",ok:false},p=nz&&nz.add?{w:nz.w,r:nz.r}:prev[i]||{},row=el("div","set"+(s.ok?" ok":""));
+  if(i==0&&s.w)showPlates(s.w);
   row.append(el("span","sub",i+1));
-  for(const [k,ph] of [["w","lb"],["r","reps"]]){const inp=el("input");inp.inputMode=k=="w"?"decimal":"numeric";inp.placeholder=p[k]?p[k]+" "+ph:ph;inp.value=s[k];inp.setAttribute("aria-label",name+" set "+(i+1)+" "+ph);inp.oninput=()=>{s[k]=inp.value;save()};row.append(inp)}
+  for(const [k,ph] of [["w","lb"],["r","reps"]]){const inp=el("input");inp.inputMode=k=="w"?"decimal":"numeric";inp.placeholder=p[k]?p[k]+" "+ph:ph;inp.value=s[k];inp.setAttribute("aria-label",name+" set "+(i+1)+" "+ph);inp.oninput=()=>{s[k]=inp.value;if(k=="w")showPlates(inp.value);save()};row.append(inp)}
   const b=el("button",null,"✓");b.setAttribute("aria-label","Set done");
   b.onclick=()=>{s.ok=!s.ok;
-   if(s.ok){const f=row.querySelectorAll("input");["w","r"].forEach((k,j)=>{if(!s[k]&&p[k]){s[k]=p[k];f[j].value=p[k]}});end=Date.now()+rest*1000}else end=0;
+   if(s.ok){const f=row.querySelectorAll("input");["w","r"].forEach((k,j)=>{if(!s[k]&&p[k]){s[k]=p[k];f[j].value=p[k]}});showPlates(s.w);end=Date.now()+rest*1000;keepAwake()}else end=0;
    row.classList.toggle("ok",s.ok);save();tick()};
   row.append(b);c.append(row)}
  const ab=el("button",null,"+ Add set");ab.style.marginTop="8px";
@@ -177,7 +194,11 @@ S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+"
   save();render();scrollTo(0,0)};
  d.append(ed,del);d.style.marginTop="10px";log.append(d)})
 }
-WARM.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);$("#warm").append(l)});
+function renderWarm(){
+ const w=$("#warm");w.querySelectorAll("label").forEach(l=>l.remove());
+ const list=LOWER.has((exs(S.plan,S.day)[0]||[])[0])?WARM_LOW:WARM_UP;
+ list.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);w.append(l)})}
+renderWarm();
 $("#editcancel").onclick=()=>{for(const [id] of exs(S.plan,S.day))delete S.draft[id];S.extra={};S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null;save();render()};
 $("#plan").onchange=()=>{const v=$("#plan").value;
  if(S.editing!=null||Object.values(S.draft).some(a=>(a||[]).some(x=>x.ok))){$("#plan").value=PLANS[S.plan]?S.plan:"upper";return sheet("Finish or clear the workout you're logging first.")}
@@ -191,7 +212,7 @@ $("#finish").onclick=()=>{
  if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null}
  else{S.log.unshift(entry);Object.assign(S.last,sets)}
  for(const [id] of exs(entry.plan,entry.day)){delete S.draft[id];if(S.extra)delete S.extra[id]}
- if(!old){const ks=Object.keys(planOf(S.plan).days);S.day=ks[(ks.indexOf(S.day)+1)%ks.length]}S.warm=old?S.warm:[];end=0;save();
+ if(!old){const ks=Object.keys(planOf(S.plan).days);S.day=ks[(ks.indexOf(S.day)+1)%ks.length]}S.warm=old?S.warm:[];end=0;letSleep();save();
  document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();if(pr)sheet(pr)})};
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
