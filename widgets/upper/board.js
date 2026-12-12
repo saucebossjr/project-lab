@@ -150,7 +150,7 @@ function myStats(){
  if(!Object.keys(lifts).length)throw "Finish a workout first.";
  for(const g of GROUPS){const n=rankOf(g,lifts);if(n)ranks[g[0]]=n}
  return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,ranks,log:(S.log||[]).slice(0,200)}}
-async function publish(){
+async function publish(again){
  await key();
  players=await load();
  const sid=slug((S.me||{}).name||""),saved=players.find(p=>p.id==sid);
@@ -165,6 +165,7 @@ async function publish(){
  if(old){try{const f=JSON.parse(new TextDecoder().decode(u8(old.content.replace(/\s/g,""))));if(f&&f.c)await unseal(id,f)}catch(e){throw "Your existing file can't be decrypted, so I won't overwrite it."}}
  const file=await seal(id,data);
  const r=await fetch(url,{method:"PUT",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({message:"Update "+id+" stats",content:b64(JSON.stringify(file)+"\n"),sha})});
+ if(r.status==409&&!again)return publish(1); // another sync landed first: reread and try once more
  if(r.status==403||r.status==404)throw "No permission. The token needs to write to "+t.repo+".";
  if(!r.ok)throw "GitHub said "+r.status+".";
  players=await load()}
