@@ -125,6 +125,15 @@ C:[
 ["le","Leg extension",3,"10-15",75,"Pause for a second at the top. Control the way down."],
 ["cr","Calf raise",4,"12-20",60,"Full stretch at the bottom, pause at the top. Standing or seated, log which one in your own head and keep it the same."]]};
 const NAMES={A:"Chest + Tris",B:"Back + Bis",C:"Legs"};
+// double progression: hit the top of the rep range on every set at your top weight, then add weight
+const STEP={sq:10,rdl:10,lp:10,idb:2.5,lte:2.5,lat:2.5,ham:2.5};
+function nudge(id,range,prev){
+ const m=String(range).match(/(\d+)\D+(\d+)/);if(!m||!prev.length)return null;
+ const lo=+m[1],hi=+m[2],top=Math.max(...prev.map(s=>parseFloat(s.w)||0));
+ if(!(top>0))return null;
+ const reps=prev.filter(s=>parseFloat(s.w)==top).map(s=>parseInt(s.r)||0);
+ if(reps.every(r=>r>=hi)){const w=top+(STEP[id]||5);return {add:1,w:String(w),r:String(lo),text:"add weight, "+w+" lb x "+lo+" or more"}}
+ const r=Math.min(hi,Math.min(...reps)+1);return {add:0,w:String(top),r:String(r),text:"stay at "+top+" lb and get "+r+" reps on each set"}}
 const WARM=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let S={day:"A",draft:{},last:{},log:[],warm:[]};
@@ -142,9 +151,10 @@ for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
  const c=el("div","card"),h=el("h2",null,name);h.append(el("span",null,n+" x "+reps));c.append(h,el("p","cue",cue));
  const prev=S.last[id]||[];
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
+ const nz=nudge(id,reps,prev);if(nz)c.append(el("p","last","Next: "+nz.text));
  const sets=S.draft[id]=S.draft[id]||[];
  for(let i=0;i<n;i++){
-  const s=sets[i]=sets[i]||{w:"",r:"",ok:false},p=prev[i]||{},row=el("div","set"+(s.ok?" ok":""));
+  const s=sets[i]=sets[i]||{w:"",r:"",ok:false},p=nz&&nz.add?{w:nz.w,r:nz.r}:prev[i]||{},row=el("div","set"+(s.ok?" ok":""));
   row.append(el("span","sub",i+1));
   for(const [k,ph] of [["w","lb"],["r","reps"]]){const inp=el("input");inp.inputMode=k=="w"?"decimal":"numeric";inp.placeholder=p[k]?p[k]+" "+ph:ph;inp.value=s[k];inp.setAttribute("aria-label",name+" set "+(i+1)+" "+ph);inp.oninput=()=>{s[k]=inp.value;save()};row.append(inp)}
   const b=el("button",null,"✓");b.setAttribute("aria-label","Set done");
