@@ -44,7 +44,7 @@ function field(label,input){const l=el("label","field",label);l.style.display="b
 function pick(options,value,on){const s=el("select");for(const [v,t] of options){const o=el("option",null,t);o.value=v;s.append(o)}s.value=value;s.onchange=()=>on(s.value);return s}
 function card(title){const c=el("div","card");if(title)c.append(el("h2",null,title));return c}
 
-const COLORS=["#48484a","#aeaeb2","#30d158","#0a84ff","#bf5af2","#ff453a"];
+const COLORS=["#4a4b4c","#ece9df","#2f9e57","#2a6fdb","#f0c419","#d6342b"]; // no data, then the plate colors: white, green, blue, yellow, red
 function profileFields(done){
  const num=(key,label)=>{const i=el("input");i.inputMode="decimal";i.value=S.me[key]||"";i.onchange=()=>{S.me[key]=i.value;save();done()};return field(label,i)};
  const h=el("div","row");h.append(num("ft","Height (ft)"),num("in","Height (in)"));
@@ -82,12 +82,12 @@ function bodyMap(lifts){
  const n={};for(const g of GROUPS)n[g[0]]=rankOf(g,lifts);
  // shapes are drawn for one half of the body and mirrored
  const half=(x,d,fill)=>[1,-1].map(m=>`<path transform="translate(${x} 0) scale(${m} 1)" d="${d}" ${fill}/>`).join("");
- const base=x=>`<g fill="#2c2c2e"><circle cx="${x}" cy="23" r="15"/><rect x="${x-7}" y="34" width="14" height="18"/>`+
+ const base=x=>`<g fill="#38393a"><circle cx="${x}" cy="23" r="15"/><rect x="${x-7}" y="34" width="14" height="18"/>`+
   half(x,"M0 48H10C18 54 30 54 40 60C50 64 54 74 53 86L34 90C33 110 27 122 27 136C28 148 31 158 32 170L0 176Z","")+
   half(x,"M40 62C54 66 58 84 60 104C62 118 66 126 68 140C72 154 74 170 76 184C78 195 71 199 67 193C62 178 56 160 52 146C47 134 43 122 41 110C37 96 33 86 34 74Z","")+
   half(x,"M2 170L32 166C36 190 34 214 28 232C31 250 27 266 23 288H12C12 266 7 250 9 232C5 214 2 192 2 170Z","")+"</g>";
- const part=(k,x,d)=>half(x,d,`fill="${COLORS[n[k]]}" stroke="#1c1c1e" stroke-width="2"`);
- const num=(k,x,y)=>`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${n[k]==1||n[k]==2?"#000":"#fff"}">${n[k]||"–"}</text>`;
+ const part=(k,x,d)=>half(x,d,`fill="${COLORS[n[k]]}" stroke="#1b1c1d" stroke-width="2"`);
+ const num=(k,x,y)=>`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${n[k]==1||n[k]==4?"#000":"#fff"}">${n[k]||"–"}</text>`;
  const front=80,back=240,delt="M32 59C47 57 57 68 56 87C49 87 40 80 34 72Z";
  const svg=base(front)+base(back)+
   part("chest",front,"M1 61C13 58 28 59 35 70C39 82 35 93 24 96C13 98 4 95 1 91Z")+part("shoulders",front,delt)+
@@ -103,7 +103,7 @@ function bodyMap(lifts){
  const c=card("Your strength ranks"),pic=el("div");
  pic.innerHTML=`<svg class="body" viewBox="0 0 320 312" role="img" aria-label="Body diagram of your ranks, listed below">${svg}</svg>`;
  c.append(pic);
- for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]),el("span","chip r"+n[g[0]],n[g[0]]?n[g[0]]+" of 5 · "+TIERS[n[g[0]]]:"No rank yet"));c.append(l)}
+ for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]),el("span","chip r"+n[g[0]],n[g[0]]?n[g[0]]+" of 5: "+TIERS[n[g[0]]]:"No rank yet"));c.append(l)}
  const key=el("div");key.style.marginTop="8px";for(let i=1;i<6;i++)key.append(el("span","chip r"+i,i+" "+TIERS[i]));c.append(key);
  if(!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=showWho;c.append(b)}
  return c}
@@ -116,7 +116,7 @@ function renderRanks(){
  for(const g of GROUPS){
   const b=bestOf(g,lifts),n=b.n,c=card(g[1]);
   c.append(chip(n,n?"Rank "+n:"Rank"));
-  if(b.l)c.append(el("p","cue",b.l[1]+(b.l[3]?" (rough: machines differ)":"")+" · est. max "+Math.round(b.max)+" lb"));
+  if(b.l)c.append(el("p","cue",b.l[1]+(b.l[3]?" (rough: machines differ)":"")+", est. max "+Math.round(b.max)+" lb"));
   else c.append(el("p","cue",g[2].length?"Counts: "+g[2].map(l=>l[1]).join(", ")+". Finish a workout with one of these.":(g[3]||"")));
   if(b.l&&n&&n<5)c.append(el("p","last",TIERS[n+1]+" at about "+Math.ceil(b.l[2][S.me.sex][n]*S.me.bw)+" lb"));
   if(b.l&&g[2].length>1)c.append(el("p","cue","Also counts: "+g[2].filter(l=>l!=b.l).map(l=>l[1]).join(", ")));
@@ -242,7 +242,7 @@ function shareCard(){
  sy.onclick=async()=>{t.onchange();sy.disabled=true;syncMsg=note.textContent="Syncing...";
   try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();syncErr="";syncMsg="Synced. You're on the board.";renderBoard()}
   catch(e){syncMsg=note.textContent=String(e&&e.message||e);sy.disabled=false}};
- const rs=el("button",null,"Restore my history from GitHub");rs.style.marginBottom="8px";
+ const rs=el("button",null,"Restore my history from GitHub");rs.style.cssText="display:block;width:100%;margin-bottom:8px";
  rs.onclick=async()=>{rs.disabled=true;syncMsg=note.textContent="Restoring...";
   try{const n=await restore();syncMsg=note.textContent=n?"Restored "+n+" workout"+(n==1?"":"s")+".":"Already up to date."}
   catch(e){syncMsg=note.textContent=String(e&&e.message||e)}rs.disabled=false};
@@ -259,7 +259,7 @@ function prCheck(sets){
  return out.length?"New PR"+(out.length>1?"s":"")+": "+out.join("; ")+".":""}
 const entryTime=w=>+w.at||Date.parse(w.date)||0;
 function seriesFor(lift){
- const my=slug((S.me||{}).name||""),COL=["#0a84ff","#ff453a","#30d158","#bf5af2"];
+ const my=slug((S.me||{}).name||""),COL=["#f0c419","#4aa3ff","#3fbf6d","#d6342b"];
  const list=(players||[]).map(p=>({id:p.id,name:p.name,log:p.id==my?S.log:p.log}));
  if(my&&!list.some(x=>x.id==my))list.push({id:my,name:S.me.name,log:S.log});
  list.sort((a,b)=>(b.id==my)-(a.id==my)); // me first, so my line keeps the same color
