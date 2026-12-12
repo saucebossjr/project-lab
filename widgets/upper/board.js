@@ -1,5 +1,5 @@
 // Leaderboard, 1v1 and ranks. Body weight stays in localStorage and is never shared.
-const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine",sq:"Barbell squat",rdl:"Romanian deadlift",lp:"Leg press"};
+const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine",sq:"Barbell squat",rdl:"Romanian deadlift",lp:"Leg press",bp:"Barbell bench",dbp:"Dumbbell bench",ohp:"Overhead press",brow:"Barbell row",dl:"Deadlift"};
 // One-rep max as a multiple of body weight: Novice..Elite cutoffs start at index 1.
 // Source: strengthlevel.com standards pages, read 2026-12-11. Dumbbell lifts are per dumbbell.
 const GROUPS=[
@@ -172,14 +172,15 @@ async function publish(again){
  players=await load()}
 function rebuildLast(){S.last={};for(const w of S.log)for(const id in w.sets)if(!S.last[id])S.last[id]=w.sets[id]}
 // merge a saved history into this phone's, skipping workouts I deleted on purpose
-const logKey=w=>w.date+"|"+w.day+"|"+JSON.stringify(w.sets);
+const logKey=w=>w.date+"|"+(w.plan&&w.plan!="upper"?w.plan+":":"")+w.day+"|"+JSON.stringify(w.sets);
 function mergeLog(list){
- const ids=new Set(Object.values(DAYS).flat().map(x=>x[0])),num=v=>String(v==null?"":v).slice(0,8);
+ const ids=new Set(ALLX.map(x=>x[0])),num=v=>String(v==null?"":v).slice(0,8);
  const have=new Set(S.log.map(logKey)),gone=new Set(S.gone||[]);let n=0;
  for(const w of list||[]){
-  if(!w||!/^[ABC]$/.test(w.day)||!w.sets||typeof w.sets!="object")continue;
+  const plan=w&&PLANS[w.plan]?w.plan:"upper";
+  if(!w||!PLANS[plan].days[w.day]||!w.sets||typeof w.sets!="object")continue;
   const sets={};for(const x in w.sets)if(ids.has(x)&&Array.isArray(w.sets[x]))sets[x]=w.sets[x].slice(0,12).map(s=>({w:num(s&&s.w),r:num(s&&s.r)}));
-  const c={date:String(w.date).slice(0,20),day:w.day,sets},k=logKey(c);if(+w.at>0)c.at=+w.at;
+  const c={date:String(w.date).slice(0,20),day:w.day,sets};if(plan!="upper")c.plan=plan;const k=logKey(c);if(+w.at>0)c.at=+w.at;
   if(!have.has(k)&&!gone.has(k)){S.log.push(c);have.add(k);n++}}
  if(n){rebuildLast();save()}
  return n}
@@ -234,7 +235,7 @@ function shareCard(){
  c.append(syncGuide(),field("Sync with a token",t),tokNote,sy,rs,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
 
 // ---- PR alert and progress chart ----
-const exName=id=>LIFTS[id]||((Object.values(DAYS).flat().find(x=>x[0]==id)||[])[1])||id;
+const exName=id=>LIFTS[id]||((ALLX.find(x=>x[0]==id)||[])[1])||id;
 function prCheck(sets){
  const best=mine(),out=[];
  for(const id in sets){const old=best[id]&&e1(best[id].best),now=e1(topSet(sets[id]));

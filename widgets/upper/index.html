@@ -83,11 +83,12 @@ svg.body{width:100%;max-width:340px;height:auto;display:block;margin:12px auto}
 <body>
 <header><h1 id="title">Workout</h1><button id="me">Who are you?</button></header>
 <section id="v-work">
-<p class="sub">Three days, in order: chest + tris, back + bis, legs.</p>
+<select id="plan" aria-label="Workout plan" style="margin:8px 0"></select>
+<p class="sub" id="plandesc"></p>
 <p class="cue" id="wk"></p>
 <div id="editbar" class="card" hidden><p class="cue" id="edittext" style="margin:0 0 8px"></p><button id="editcancel">Cancel edit</button></div>
 <button id="synchint" class="card" hidden style="display:block;width:100%;text-align:left;color:#fff">Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub.</button>
-<div class="seg"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button><button id="tC">Legs</button></div>
+<div class="seg" id="days" style="flex-wrap:wrap"></div>
 <details class="card"><summary>Read before lifting</summary>
 <p class="cue" style="margin-top:8px">If you're coming back from an injury, get the OK from your doctor or PT first and stay within what they allow. Have your partner help with dumbbells, plates and pins when you need it.</p>
 <p class="cue" style="margin-top:8px">Shoulders: stop on sharp pain, clicking or a slipping feeling. No dips, nothing behind the neck, don't stretch deep at the bottom. Leave 2 reps in the tank.</p>
@@ -103,43 +104,22 @@ svg.body{width:100%;max-width:340px;height:auto;display:block;margin:12px auto}
 <section id="v-ranks" hidden></section>
 <nav id="nav"><button data-v="work" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M4 8v8M7 5v14M7 12h10M17 5v14M20 8v8M20 12h2"/></svg>Workout</button><button data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 1.5 4 4 4M16 6h4c0 3-1.5 4-4 4M12 13v4M8 20h8M10 17h4"/></svg>Leaderboard</button><button data-v="ranks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg>Ranks</button></nav>
 <div id="rest" hidden><span></span><button>Skip</button></div>
+<script src="plans.js"></script>
 <script>
-const DAYS={
-A:[
-["cp","Chest press machine",4,"8-10",120,"Back and head on the pad. Stop when elbows are level with your body. Partner works any foot pedal."],
-["sm","Smith machine bench press",3,"8-10",120,"Set the safety stops just below chest height. Partner loads the plates. Log the plates plus the bar if you know its weight."],
-["idb","Incline dumbbell press",3,"8-12",90,"Low incline, palms facing each other, elbows about 45 degrees out. Partner hands you the bells."],
-["pec","Pec deck fly",3,"10-12",75,"Set the handles so your hands never go behind your shoulders."],
-["lat","Seated lateral raise",3,"12-15",60,"Light. Stop at shoulder height."],
-["tm","Triceps extension machine",3,"10-12",75,"Elbows stay on the pad or by your sides. Full lockout, slow return."],
-["lte","Lying dumbbell triceps extension",3,"10-12",60,"Light, palms facing in. Only the elbows move."]],
-B:[
-["pd","Lat pulldown",4,"8-12",120,"Pull to upper chest, never behind the neck. Stay light enough to keep your torso still."],
-["row","Chest-supported row machine",4,"8-12",90,"Chest on the pad, squeeze shoulder blades. Don't push off your feet."],
-["rev","Reverse pec deck",3,"12-15",60,"Light. Stop when arms are in line with your shoulders."],
-["cg","Close-grip pulldown",3,"10-12",90,"Palms facing each other. Don't let your shoulders get yanked up at the top."],
-["bc","Biceps curl machine",3,"10-12",75,"Upper arms stay on the pad. Don't slam into the bottom."],
-["ham","Seated hammer curl",3,"10-12",60,"Sit upright, no swinging. Partner hands you the bells."]],
-C:[
-["sq","Barbell squat",4,"5-8",150,"Safety pins just below your lowest rep. Brace, sit between your hips, knees track over toes. Partner spots. Log the plates plus the bar."],
-["rdl","Romanian deadlift",3,"6-10",120,"Bar stays against your legs, hips go back, back stays flat. Stop where your hamstrings stretch, not at the floor."],
-["lp","Leg press",3,"10-15",120,"Feet shoulder width. Lower until your hips are about to tuck, don't let your lower back peel off the pad. Don't slam the lockout."],
-["lc","Seated leg curl",3,"10-15",75,"Pad snug above the heels, hips down. Slow on the way back up."],
-["le","Leg extension",3,"10-15",75,"Pause for a second at the top. Control the way down."],
-["cr","Calf raise",4,"12-20",60,"Full stretch at the bottom, pause at the top. Standing or seated, log which one in your own head and keep it the same."]]};
-const NAMES={A:"Chest + Tris",B:"Back + Bis",C:"Legs"};
+const planOf=p=>PLANS[p]||PLANS.upper;
+const exs=(p,d)=>((planOf(p).days[d])||{ex:[]}).ex;
+const dname=(p,d)=>((planOf(p).days[d])||{}).name||d||"";
 // double progression: hit the top of the rep range on every set at your top weight, then add weight
-const STEP={sq:10,rdl:10,lp:10,idb:2.5,lte:2.5,lat:2.5,ham:2.5};
 function nudge(id,range,prev){
- const m=String(range).match(/(\d+)\D+(\d+)/);if(!m||!prev.length)return null;
- const lo=+m[1],hi=+m[2],top=Math.max(...prev.map(s=>parseFloat(s.w)||0));
+ const m=String(range).match(/(\d+)(?:\D+(\d+))?/);if(!m||!prev.length)return null;
+ const lo=+m[1],hi=+(m[2]||m[1]),top=Math.max(...prev.map(s=>parseFloat(s.w)||0));
  if(!(top>0))return null;
  const reps=prev.filter(s=>parseFloat(s.w)==top).map(s=>parseInt(s.r)||0);
  if(reps.every(r=>r>=hi)){const w=top+(STEP[id]||5);return {add:1,w:String(w),r:String(lo),text:"add weight, "+w+" lb x "+lo+" or more"}}
  const r=Math.min(hi,Math.min(...reps)+1);return {add:0,w:String(top),r:String(r),text:"stay at "+top+" lb and get "+r+" reps on each set"}}
 const WARM=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let S={day:"A",draft:{},last:{},log:[],warm:[]};
+let S={plan:"upper",day:"A",draft:{},last:{},log:[],warm:[]};
 try{Object.assign(S,JSON.parse(localStorage.upper||"{}"))}catch(e){}
 const save=()=>{try{localStorage.upper=JSON.stringify(S)}catch(e){}};
 let end=0;
@@ -148,9 +128,15 @@ $("#rest span").textContent=left>0?"Rest "+Math.floor(left/60)+":"+String(left%6
 setInterval(tick,500);
 $("#rest button").onclick=()=>{end=0;tick()};
 function render(){
-for(const d of "ABC")$("#t"+d).className=S.day==d?"on":"";
+const pl=planOf(S.plan);if(!pl.days[S.day])S.day=Object.keys(pl.days)[0];
+$("#plandesc").textContent=pl.desc;
+const ps=$("#plan");if(!ps.options.length)for(const [k,q] of Object.entries(PLANS)){const o=el("option",null,q.name);o.value=k;ps.append(o)}
+ps.value=PLANS[S.plan]?S.plan:"upper";
+const dv=$("#days");dv.textContent="";
+for(const [k,dd] of Object.entries(pl.days)){const b=el("button",S.day==k?"on":"",dd.name);b.id="t"+k;b.style.minWidth="30%";
+ b.onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=k;save();render()};dv.append(b)}
 const list=$("#list");list.textContent="";
-for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
+for(const [id,name,n,reps,rest,cue] of exs(S.plan,S.day)){
  const c=el("div","card"),h=el("h2",null,name);h.append(el("span",null,n+" x "+reps));c.append(h,el("p","cue",cue));
  const prev=S.last[id]||[];
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
@@ -171,38 +157,40 @@ for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
 // week summary
 {const now=Date.now(),t=w=>+w.at||Date.parse(w.date)||0,n7=S.log.filter(w=>t(w)>now-7*864e5).length,last=S.log[0];
  let m=n7+" workout"+(n7==1?"":"s")+" in the last 7 days.";
- if(last&&t(last)){const d=Math.floor((now-t(last))/864e5);m+=" Last: "+(NAMES[last.day]||last.day)+", "+(d<1?"today":d==1?"yesterday":d+" days ago")+"."}
+ if(last&&t(last)){const d=Math.floor((now-t(last))/864e5);m+=" Last: "+dname(last.plan,last.day)+", "+(d<1?"today":d==1?"yesterday":d+" days ago")+"."}
  $("#wk").textContent=S.log.length?m:"No workouts logged yet."}
 // edit banner
 $("#editbar").hidden=S.editing==null;
-if(S.editing!=null&&S.log[S.editing])$("#edittext").textContent="Editing the "+(NAMES[S.log[S.editing].day]||"")+" workout from "+S.log[S.editing].date+". Finish saves over it."
+if(S.editing!=null&&S.log[S.editing])$("#edittext").textContent="Editing the "+dname(S.log[S.editing].plan,S.log[S.editing].day)+" workout from "+S.log[S.editing].date+". Finish saves over it."
 const log=$("#log");log.textContent="";
 if(!S.log.length)log.append(el("p",null,"Nothing yet."));
-S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+" · "+(NAMES[w.day]||w.day)));
- for(const [id,name] of DAYS[w.day]){const s=w.sets[id];if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
+S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+" · "+dname(w.plan,w.day)));
+ for(const [id,name] of exs(w.plan,w.day)){const s=w.sets[id];if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
  const del=el("button",null,"Delete this workout");del.style.marginTop="8px";
  del.onclick=()=>S.editing!=null?sheet("Finish or cancel the edit first."):sheet("Delete this workout? This can't be undone.","Delete",()=>{S.gone=(S.gone||[]).concat(logKey(S.log[wi])).slice(-300);S.log.splice(wi,1);rebuildLast();save();render();if(typeof autoSync=="function")autoSync()});
  const ed=el("button",null,"Edit this workout");ed.style.marginTop="8px";ed.style.marginRight="8px";
  ed.onclick=()=>{
   if(Object.values(S.draft).some(a=>(a||[]).some(s=>s.ok)))return sheet("Finish or clear the workout you're logging first.");
-  S.prevDay=S.day;S.day=w.day;S.editing=wi;S.extra={};
-  for(const [id,,n] of DAYS[w.day]){const a=w.sets[id]||[];S.draft[id]=a.map(s=>({w:s.w,r:s.r,ok:true}));if(a.length>n)S.extra[id]=a.length-n}
+  S.prevDay=S.day;S.prevPlan=S.plan;S.plan=PLANS[w.plan]?w.plan:"upper";S.day=w.day;S.editing=wi;S.extra={};
+  for(const [id,,n] of exs(w.plan,w.day)){const a=w.sets[id]||[];S.draft[id]=a.map(s=>({w:s.w,r:s.r,ok:true}));if(a.length>n)S.extra[id]=a.length-n}
   save();render();scrollTo(0,0)};
  d.append(ed,del);d.style.marginTop="10px";log.append(d)})
 }
 WARM.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);$("#warm").append(l)});
-for(const d of ["A","B","C"])$("#t"+d).onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=d;save();render()};
-$("#editcancel").onclick=()=>{for(const [id] of DAYS[S.day])delete S.draft[id];S.extra={};S.day=S.prevDay||S.day;S.editing=null;save();render()};
+$("#editcancel").onclick=()=>{for(const [id] of exs(S.plan,S.day))delete S.draft[id];S.extra={};S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null;save();render()};
+$("#plan").onchange=()=>{const v=$("#plan").value;
+ if(S.editing!=null||Object.values(S.draft).some(a=>(a||[]).some(x=>x.ok))){$("#plan").value=PLANS[S.plan]?S.plan:"upper";return sheet("Finish or clear the workout you're logging first.")}
+ S.plan=v;S.day=Object.keys(PLANS[v].days)[0];S.extra={};save();render()};
 $("#finish").onclick=()=>{
- const sets={};for(const [id] of DAYS[S.day]){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
+ const sets={};for(const [id] of exs(S.plan,S.day)){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
  sheet("Save this workout?","Save Workout",()=>{
  const pr=typeof prCheck=="function"?prCheck(sets):"";
- const entry={date:new Date().toLocaleDateString(),at:Date.now(),day:S.day,sets},old=S.editing!=null?S.log[S.editing]:null;
- if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.day=S.prevDay||S.day;S.editing=null}
+ const entry={date:new Date().toLocaleDateString(),at:Date.now(),plan:S.plan,day:S.day,sets},old=S.editing!=null?S.log[S.editing]:null;
+ if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null}
  else{S.log.unshift(entry);Object.assign(S.last,sets)}
- for(const [id] of DAYS[entry.day]){delete S.draft[id];if(S.extra)delete S.extra[id]}
- if(!old)S.day={A:"B",B:"C",C:"A"}[S.day]||"A";S.warm=old?S.warm:[];end=0;save();
+ for(const [id] of exs(entry.plan,entry.day)){delete S.draft[id];if(S.extra)delete S.extra[id]}
+ if(!old){const ks=Object.keys(planOf(S.plan).days);S.day=ks[(ks.indexOf(S.day)+1)%ks.length]}S.warm=old?S.warm:[];end=0;save();
  document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();if(pr)sheet(pr)})};
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
