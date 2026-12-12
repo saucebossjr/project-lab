@@ -49,6 +49,7 @@ function choose(name){
  S.me=Object.assign({sex:"",bw:""},S.me,{name});save();
  document.querySelectorAll("#warm input").forEach((c,i)=>c.checked=!!S.warm[i]);render()}
 function refresh(){
+ const h=$("#synchint");if(h)h.hidden=!!token();
  $("#me").textContent=(S.me&&S.me.name)||"Who are you?";
  if(!$("#v-board").hidden)renderBoard();
  if(!$("#v-ranks").hidden)renderRanks()}
@@ -191,6 +192,19 @@ async function restore(){
  const n=mergeLog(me.log);render();return n}
 function autoSync(){if(token())publish().then(()=>{if(!$("#v-board").hidden)renderBoard()}).catch(()=>{})}
 
+// step-by-step token setup, with GitHub pages that fill in what they can
+function syncGuide(){
+ const g=el("details");g.append(el("summary",null,"How to set up sync (2 minutes)"));
+ const link=(href,text)=>{const a=el("a","done-btn",text);a.href=href;a.target="_blank";a.rel="noopener";a.style.cssText="display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff";return a};
+ const list=items=>{const o=el("ol");o.style.cssText="margin:8px 0 12px;padding-left:20px;line-height:1.5";for(const x of items)o.append(el("li",null,x));return o};
+ g.append(el("p","cue","A token lets this phone save your stats to GitHub for you. It stays on this phone only. Do this once per phone, in Safari, signed in to your own GitHub."));
+ g.append(el("h2",null,"Karter (owns this site)"),link("https://github.com/settings/personal-access-tokens/new?name=Gym+app+sync&description=Saves+my+encrypted+gym+stats&target_name=saucebossjr&expires_in=365&contents=write","Make my token (Karter)"),
+  list(["Under Repository access, choose Only select repositories, then project-lab.","Under Permissions, Repository permissions, set Contents to Read and write.","Tap Generate token and copy it. It starts with github_pat_ and shows only once.","Come back here, paste it in the token box below, and tap Sync now."]));
+ g.append(el("h2",null,"Calvin and everyone else"),link("https://github.com/settings/tokens/new?scopes=public_repo&description=Gym+app+sync","Make my token (everyone else)"),
+  list(["Sign in as yourself. Leave only public_repo ticked and nothing else.","Pick an expiry, then tap Generate token and copy it. It starts with ghp_ and shows only once.","Come back here, paste it in the token box below, and tap Sync now.","You are not the owner of the site, so GitHub needs this older kind of token. It can write to your public repos, so keep it only on your phone."]));
+ g.append(el("p","cue","Worked? You will see Synced and your name on the board. Lost the phone? Delete the token at github.com/settings/tokens."));
+ return g}
+
 function shareCard(){
  S.me=S.me||{name:"",sex:"",bw:""};
  const c=card("Share my stats");c.append(el("p","cue","The site is public, but stats are encrypted before they leave this phone. Never body weight."));
@@ -203,7 +217,9 @@ function shareCard(){
   try{await navigator.clipboard.writeText(text);note.textContent="Copied. Paste it to your Claude."}
   catch(e){out.hidden=false;out.value=text;out.select();note.textContent="Select and copy the text below."}};
  const t=el("input");t.type="password";t.placeholder="GitHub token (stays on this phone)";t.value=token();t.autocomplete="off";
- t.onchange=()=>{try{localStorage.upperToken=t.value.trim()}catch(e){}};
+ const tokNote=el("p","cue");
+ const tokState=()=>{tokNote.textContent=!t.value.trim()?"No token on this phone yet.":/^(github_pat_|ghp_)/.test(t.value.trim())?"Token saved on this phone.":"That doesn't look like a GitHub token. It should start with github_pat_ or ghp_."};
+ t.onchange=()=>{try{localStorage.upperToken=t.value.trim()}catch(e){}tokState();refresh()};tokState();
  const sy=el("button","done-btn","Sync now");
  sy.onclick=async()=>{t.onchange();sy.disabled=true;note.textContent="Syncing...";
   try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();note.textContent="Synced. You're on the board.";renderBoard()}
@@ -213,7 +229,7 @@ function shareCard(){
   try{const n=await restore();note.textContent=n?"Restored "+n+" workout"+(n==1?"":"s")+".":"Already up to date."}
   catch(e){note.textContent=String(e&&e.message||e)}rs.disabled=false};
  const l=el("p","last","Sync after each workout happens on its own once a token is saved. It backs up your full history too.");
- c.append(field("Sync with a token",t),sy,rs,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
+ c.append(syncGuide(),field("Sync with a token",t),tokNote,sy,rs,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
 
 // ---- PR alert and progress chart ----
 const exName=id=>LIFTS[id]||((Object.values(DAYS).flat().find(x=>x[0]==id)||[])[1])||id;
@@ -288,6 +304,7 @@ for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
  if(b.dataset.v=="board"){renderBoard();load().then(p=>{players=p;renderBoard()}).catch(()=>{players=players||[];renderBoard()})}};
 
 $("#me").onclick=showWho;
+$("#synchint").onclick=()=>$("#nav button[data-v=board]").click();
 refresh();
 if(!(S.me&&S.me.name))showWho();
 load().then(p=>{players=p;refresh()}).catch(()=>{});
