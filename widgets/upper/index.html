@@ -185,7 +185,7 @@ for(const [k,dd] of Object.entries(pl.days)){const b=el("button",S.day==k?"on":"
  b.onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=k;save();render()};dv.append(b)}
 const list=$("#list");list.textContent="";
 for(const [id,name,n,reps,rest,cue] of exs(S.plan,S.day)){
- const c=el("div","card"),h=el("h2",null,name);c.style.borderLeft="6px solid "+plateColor(id);c.style.borderRadius="4px 12px 12px 4px";h.append(el("span",null,n+" x "+reps));c.append(h,el("p","cue",cue));
+ const c=el("div","card"),h=el("h2",null,name);c.style.borderLeft="6px solid "+plateColor(id);c.style.borderRadius="4px 12px 12px 4px";h.append(el("span",null,n+" x "+reps));c.append(h);
  if(MUS[id]){const [main,help]=MUS[id].split(" · ");c.append(el("p","last","Works "+main.toLowerCase()+(help?", with help from "+help:"")))}
  const prev=S.last[id]||[];
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
