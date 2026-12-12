@@ -1,15 +1,21 @@
 // Leaderboard, 1v1 and ranks. Body weight stays in localStorage and is never shared.
 const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine",sq:"Barbell squat",rdl:"Romanian deadlift",lp:"Leg press",bp:"Barbell bench",dbp:"Dumbbell bench",ohp:"Overhead press",brow:"Barbell row",dl:"Deadlift"};
-// One-rep max as a multiple of body weight: Novice..Elite cutoffs start at index 1.
-// Source: strengthlevel.com standards pages, read 2026-12-11. Dumbbell lifts are per dumbbell.
+// One-rep max as a multiple of body weight: the five numbers are the Beginner to Elite cutoffs.
+// Source: strengthlevel.com standards pages ("Bodyweight Ratio" tables, whole community), read 2026-12-11 and 2026-12-12.
+// Dumbbell lifts are per dumbbell. A group's rank is the best tier across the lifts listed for it.
+// Calf raises, triceps pushdowns and the machine presses have no weight standard yet, so they are tracked but not ranked.
+// each group: [key, label, [[lift id, name, {m:[...],f:[...]}, rough?], ...], note]
 const GROUPS=[
-["chest","Chest","idb","Incline DB press",{m:[.25,.35,.5,.65,.85],f:[.1,.2,.3,.45,.55]}],
-["back","Back","pd","Lat pulldown",{m:[.5,.75,1,1.5,1.75],f:[.35,.5,.75,.95,1.25]},true],
-["biceps","Biceps","ham","Hammer curl",{m:[.1,.2,.3,.4,.55],f:[.1,.15,.2,.25,.35]}],
-["triceps","Triceps","lte","Lying DB triceps extension",{m:[.05,.15,.25,.4,.55],f:[.05,.1,.2,.3,.4]}],
-["shoulders","Shoulders","lat","DB lateral raise",{m:[.05,.1,.2,.3,.45],f:[.05,.1,.15,.2,.3]}]];
+["chest","Chest",[["bp","Barbell bench press",{m:[.5,1,1.25,1.5,2],f:[.3,.5,.75,1.1,1.45]}],["dbp","Dumbbell bench press",{m:[.2,.35,.5,.7,.9],f:[.1,.2,.3,.45,.6]}],["idb","Incline DB press",{m:[.25,.35,.5,.65,.85],f:[.1,.2,.3,.45,.55]}]]],
+["back","Back",[["brow","Barbell row",{m:[.5,.75,1,1.5,1.75],f:[.3,.45,.7,.95,1.25]}],["dbr","One-arm dumbbell row",{m:[.2,.35,.55,.75,1],f:[.15,.25,.35,.45,.6]}],["pd","Lat pulldown",{m:[.5,.75,1,1.5,1.75],f:[.35,.5,.75,.95,1.25]},true]]],
+["shoulders","Shoulders",[["ohp","Overhead press",{m:[.35,.55,.8,1.05,1.35],f:[.2,.35,.5,.7,.95]}],["dsp","Dumbbell shoulder press",{m:[.15,.25,.4,.55,.7],f:[.1,.15,.25,.35,.45]}],["lat","DB lateral raise",{m:[.05,.1,.2,.3,.45],f:[.05,.1,.15,.2,.3]}]]],
+["biceps","Biceps",[["bcb","Barbell curl",{m:[.25,.4,.6,.8,1.05],f:[.1,.25,.4,.55,.75]}],["ham","Hammer curl",{m:[.1,.2,.3,.4,.55],f:[.1,.15,.2,.25,.35]}]]],
+["triceps","Triceps",[["lte","Lying DB triceps extension",{m:[.05,.15,.25,.4,.55],f:[.05,.1,.2,.3,.4]}]]],
+["quads","Quads",[["sq","Barbell squat",{m:[.75,1.25,1.75,2.25,2.75],f:[.5,.75,1.25,1.75,2.25]}],["lp","Leg press",{m:[1.25,2,2.75,4,5.25],f:[.75,1.5,2.25,3.25,4.5]},true]]],
+["hams","Hamstrings + glutes",[["dl","Deadlift",{m:[1,1.5,2,2.5,3.25],f:[.75,1,1.5,2,2.5]}],["rdl","Romanian deadlift",{m:[.75,1,1.5,2,2.75],f:[.5,.75,1,1.5,2]}],["ht","Hip thrust",{m:[.5,1.25,1.75,2.75,3.75],f:[.5,1,1.75,2.5,3.25]}],["llc","Lying leg curl",{m:[.25,.5,.75,1.25,1.5],f:[.25,.4,.6,.85,1.1]}]]],
+["calves","Calves",[],"Calf raises are tracked but not ranked yet. The source only has bodyweight rep standards."]];
 const TIERS=["No data","Beginner","Novice","Intermediate","Advanced","Elite"];
-const SHARED=[...new Set([...Object.keys(LIFTS),...GROUPS.map(g=>g[2])])];
+const SHARED=[...new Set([...Object.keys(LIFTS),...GROUPS.flatMap(g=>g[2].map(l=>l[0]))])];
 
 // Epley estimate, reps capped at 12
 const e1=s=>{const w=+(s&&s.w),r=Math.min(Math.floor(+(s&&s.r)),12);return w>0&&w<2000&&r>0?(r==1?w:w*(1+r/30)):0};
@@ -24,10 +30,14 @@ function mine(){
   const p=pub&&pub.lifts[id];
   if(p&&e1(p.best))out[id]={best:topSet([p.best,out[id]&&out[id].best].filter(Boolean)),start:p.start||(out[id]&&out[id].start)||p.best}}
  return out}
-function rankOf(g,lifts){
- const me=S.me||{},bw=+me.bw,max=e1(lifts[g[2]]&&lifts[g[2]].best);
- if(!(bw>0)||!me.sex||!max)return 0;
- return Math.max(1,g[4][me.sex].filter(x=>max>=x*bw-1e-9).length)}
+// the lift in this group that gives the best tier (ties go to the heavier lift)
+function bestOf(g,lifts){
+ const me=S.me||{},bw=+me.bw,ok=bw>0&&me.sex;let best={n:0,l:null,max:0};
+ for(const l of g[2]){const max=e1(lifts[l[0]]&&lifts[l[0]].best);if(!max)continue;
+  const n=ok?Math.max(1,l[2][me.sex].filter(x=>max>=x*bw-1e-9).length):0;
+  if(!best.l||n>best.n||(n==best.n&&max>best.max))best={n,l,max}}
+ return best}
+function rankOf(g,lifts){return bestOf(g,lifts).n}
 const chip=(n,label)=>el("span","chip r"+n,label+": "+TIERS[n]);
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 function field(label,input){const l=el("label","field",label);l.style.display="block";l.append(input);return l}
@@ -85,12 +95,15 @@ function bodyMap(lifts){
   part("back",back,"M0 46L10 51C18 57 27 57 33 63C37 76 34 89 30 101C24 115 13 128 0 135Z")+part("shoulders",back,delt)+
   part("triceps",back,"M39 80C52 83 58 96 60 112C61 123 57 129 52 127C45 117 37 99 39 80Z")+
   [-1,1].map(m=>num("chest",front+m*18,77)+num("shoulders",front+m*45,71)+num("biceps",front+m*50,104)+num("shoulders",back+m*45,71)+num("triceps",back+m*50,105)).join("")+
+  part("quads",front,"M4 174L31 170C34 190 33 212 27 229C20 231 13 231 9 229C5 212 4 192 4 174Z")+part("calves",front,"M10 236C16 238 23 238 28 236C29 250 27 266 23 283H13C12 266 10 252 10 236Z")+
+  part("hams",back,"M4 174L31 170C34 190 33 212 27 229C20 231 13 231 9 229C5 212 4 192 4 174Z")+part("calves",back,"M10 236C16 238 23 238 28 236C29 250 27 266 23 283H13C12 266 10 252 10 236Z")+
+  [-1,1].map(m=>num("quads",front+m*17,205)+num("calves",front+m*17,262)+num("hams",back+m*17,205)+num("calves",back+m*17,262)).join("")+
   num("back",back,88)+
   [["Front",front],["Back",back]].map(([t,x])=>`<text x="${x}" y="306" text-anchor="middle" font-size="12" fill="#98989f">${t}</text>`).join("");
  const c=card("Your strength ranks"),pic=el("div");
  pic.innerHTML=`<svg class="body" viewBox="0 0 320 312" role="img" aria-label="Body diagram of your ranks, listed below">${svg}</svg>`;
  c.append(pic);
- for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]+(g[5]?" (rough)":"")),el("span","chip r"+n[g[0]],n[g[0]]?n[g[0]]+" of 5 · "+TIERS[n[g[0]]]:"No rank yet"));c.append(l)}
+ for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]),el("span","chip r"+n[g[0]],n[g[0]]?n[g[0]]+" of 5 · "+TIERS[n[g[0]]]:"No rank yet"));c.append(l)}
  const key=el("div");key.style.marginTop="8px";for(let i=1;i<6;i++)key.append(el("span","chip r"+i,i+" "+TIERS[i]));c.append(key);
  if(!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=showWho;c.append(b)}
  return c}
@@ -101,9 +114,12 @@ function renderRanks(){
  box.append(set);
  const lifts=mine();
  for(const g of GROUPS){
-  const n=rankOf(g,lifts),c=card(g[1]),best=lifts[g[2]]&&e1(lifts[g[2]].best);
-  c.append(chip(n,n?"Rank "+n:"Rank"),el("p","cue",g[3]+(g[5]?" (rough: machines differ)":"")+(best?" · est. max "+Math.round(best)+" lb":" · finish a workout with this lift")));
-  if(n&&n<5)c.append(el("p","last",TIERS[n+1]+" at about "+Math.ceil(g[4][S.me.sex][n]*S.me.bw)+" lb"));
+  const b=bestOf(g,lifts),n=b.n,c=card(g[1]);
+  c.append(chip(n,n?"Rank "+n:"Rank"));
+  if(b.l)c.append(el("p","cue",b.l[1]+(b.l[3]?" (rough: machines differ)":"")+" · est. max "+Math.round(b.max)+" lb"));
+  else c.append(el("p","cue",g[2].length?"Counts: "+g[2].map(l=>l[1]).join(", ")+". Finish a workout with one of these.":(g[3]||"")));
+  if(b.l&&n&&n<5)c.append(el("p","last",TIERS[n+1]+" at about "+Math.ceil(b.l[2][S.me.sex][n]*S.me.bw)+" lb"));
+  if(b.l&&g[2].length>1)c.append(el("p","cue","Also counts: "+g[2].filter(l=>l!=b.l).map(l=>l[1]).join(", ")));
   box.append(c)}
  box.append(el("p","sub","Compared with people who log lifts on Strength Level, not everyone. Elite there is roughly the top 5%."))}
 

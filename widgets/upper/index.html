@@ -138,6 +138,7 @@ for(const [k,dd] of Object.entries(pl.days)){const b=el("button",S.day==k?"on":"
 const list=$("#list");list.textContent="";
 for(const [id,name,n,reps,rest,cue] of exs(S.plan,S.day)){
  const c=el("div","card"),h=el("h2",null,name);h.append(el("span",null,n+" x "+reps));c.append(h,el("p","cue",cue));
+ if(MUS[id])c.append(el("p","last","Targets: "+MUS[id]));
  const prev=S.last[id]||[];
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
  const nz=nudge(id,reps,prev);if(nz)c.append(el("p","last","Next: "+nz.text));

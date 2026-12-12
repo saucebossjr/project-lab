@@ -109,3 +109,15 @@ C:{name:"Legs (machines)",ex:[X("ssq",4,"8-12",120),X("lp",3,"10-15",120),X("lc"
 const ALLX=[];for(const p of Object.values(PLANS))for(const d of Object.values(p.days))for(const e of d.ex)if(!ALLX.some(x=>x[0]==e[0]))ALLX.push(e);
 // weight added when you hit the top of the rep range (default 5)
 const STEP={sq:10,rdl:10,lp:10,dl:10,ssq:10,ht:10,idb:2.5,lte:2.5,lat:2.5,ham:2.5,dbp:5,dsp:2.5,dcu:2.5,gsq:5,ote:2.5,pl:0};
+
+// muscles each exercise works: main muscles first, then helpers after the dot
+const MUS={
+bp:"Chest · triceps, front delts",dbp:"Chest · triceps, front delts",idb:"Upper chest · triceps, front delts",sm:"Chest · triceps, front delts",cp:"Chest · triceps, front delts",
+ohp:"Shoulders · triceps, upper chest",dsp:"Shoulders · triceps",msp:"Shoulders · triceps",pec:"Chest",cfl:"Chest",lat:"Side delts",
+tpd:"Triceps",ote:"Triceps",tm:"Triceps",lte:"Triceps",
+brow:"Back · biceps, rear delts",dbr:"Lats · biceps, rear delts",row:"Mid back · biceps, rear delts",pd:"Lats · biceps",cg:"Lats · biceps",scr:"Mid back · biceps",
+fp:"Rear delts, upper back",rev:"Rear delts · upper back",pu:"Lats · biceps",
+dcu:"Biceps",bcb:"Biceps",bc:"Biceps",ham:"Biceps, forearms",
+dl:"Hamstrings, glutes, back",sq:"Quads · glutes, core",ssq:"Quads · glutes",gsq:"Quads · glutes, core",lp:"Quads · glutes",
+rdl:"Hamstrings, glutes · lower back",lc:"Hamstrings",llc:"Hamstrings",le:"Quads",cr:"Calves",ht:"Glutes · hamstrings",pl:"Core"
+};
