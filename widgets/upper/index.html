@@ -118,18 +118,27 @@ label input[type=checkbox]:checked{border-color:var(--tint)}
 #stepnav{display:flex;gap:10px;margin:4px 0 8px}
 #stepnav button{flex:1;font:20px var(--disp);letter-spacing:.03em;min-height:52px}
 #stepnav .next{background:var(--tint);color:var(--on)}
+#welcome{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;padding:calc(48px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}
+#welcome>div{max-width:480px;margin:auto}
+#welcome h1{font-size:40px;margin-bottom:6px}
+#welcome h2{font:24px var(--disp);font-weight:400;letter-spacing:.015em;margin:26px 0 10px}
+#welcome .seg{display:grid;gap:10px;background:none;padding:0;margin:0}
+#welcome .seg button{min-height:60px;font-size:22px;background:var(--card);color:var(--ink);border-radius:14px;padding:0 18px;display:flex;justify-content:space-between;align-items:center}
+#welcome .seg button.up{background:var(--tint);color:var(--on)}
+#welcome .seg button.up::after{content:"up next";font:15px "Avenir Next",-apple-system,system-ui,sans-serif;letter-spacing:0}
+#welcome #wskip{display:block;width:100%;margin-top:18px;background:none;color:var(--dim)}
+#today{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0}
+#todayname{font:26px/1.1 var(--disp);letter-spacing:.02em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header><h1 id="title">Workout</h1><div style="display:flex;gap:8px"><button id="me">Who are you?</button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.55 11.11 L22.18 11.32 L22.18 12.68 L19.55 12.89 L17.97 16.71 L19.68 18.72 L18.72 19.68 L16.71 17.97 L12.89 19.55 L12.68 22.18 L11.32 22.18 L11.11 19.55 L7.29 17.97 L5.28 19.68 L4.32 18.72 L6.03 16.71 L4.45 12.89 L1.82 12.68 L1.82 11.32 L4.45 11.11 L6.03 7.29 L4.32 5.28 L5.28 4.32 L7.29 6.03 L11.11 4.45 L11.32 1.82 L12.68 1.82 L12.89 4.45 L16.71 6.03 L18.72 4.32 L19.68 5.28 L17.97 7.29Z M12 8.6a3.4 3.4 0 1 0 .001 0Z"/></svg></button></div></header>
 <section id="v-work">
-<select id="plan" aria-label="Workout plan" style="margin:8px 0"></select>
-<p class="sub" id="plandesc"></p>
+<div id="today" class="card"><div><div id="todayname"></div><div class="sub" id="todayplan"></div></div><button id="change">Change</button></div>
 <p class="cue" id="wk"></p>
 <div id="editbar" class="card" hidden><p class="cue" id="edittext" style="margin:0 0 8px"></p><button id="editcancel">Cancel edit</button></div>
 <button id="synchint" class="card" hidden style="display:block;width:100%;text-align:left;color:#fff">Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub.</button>
-<div class="seg" id="days" style="flex-wrap:wrap"></div>
 <details class="card" id="warm"><summary>Warm-up (5 min)</summary></details>
 <div id="stepbar" hidden></div>
 <div id="list"></div>
@@ -141,6 +150,16 @@ label input[type=checkbox]:checked{border-color:var(--tint)}
 <section id="v-ranks" hidden></section>
 <section id="v-settings" hidden></section>
 <nav id="nav"><button data-v="work" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M4 8v8M7 5v14M7 12h10M17 5v14M20 8v8M20 12h2"/></svg>Workout</button><button data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 1.5 4 4 4M16 6h4c0 3-1.5 4-4 4M12 13v4M8 20h8M10 17h4"/></svg>Leaderboard</button><button data-v="ranks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg>Ranks</button></nav>
+<div id="welcome" hidden><div>
+<h1 id="wtitle">Welcome</h1>
+<p class="sub" id="wsync"></p>
+<button class="done-btn" id="wresume" hidden></button>
+<h2 id="wask">What are you training today?</h2>
+<div class="seg" id="days"></div>
+<label class="field">Plan<select id="plan" aria-label="Workout plan"></select></label>
+<p class="sub" id="plandesc"></p>
+<button id="wskip">Skip and open the app</button>
+</div></div>
 <div id="rest" hidden><span></span><button>Skip</button></div>
 <script src="plans.js"></script>
 <script>
@@ -187,8 +206,10 @@ $("#plandesc").textContent=pl.desc;renderWarm();
 const ps=$("#plan");if(!ps.options.length)for(const [k,q] of Object.entries(PLANS)){const o=el("option",null,q.name);o.value=k;ps.append(o)}
 ps.value=PLANS[S.plan]?S.plan:"upper";
 const dv=$("#days");dv.textContent="";
-for(const [k,dd] of Object.entries(pl.days)){const b=el("button",S.day==k?"on":"",dd.name);b.id="t"+k;b.style.minWidth="30%";
- b.onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=k;S.step=0;save();render()};dv.append(b)}
+const lastIn=S.log.find(w=>(w.plan||"upper")==S.plan),ks0=Object.keys(pl.days),upDay=lastIn&&pl.days[lastIn.day]?ks0[(ks0.indexOf(lastIn.day)+1)%ks0.length]:ks0[0];
+$("#todayname").textContent=dname(S.plan,S.day);$("#todayplan").textContent=pl.name;
+for(const [k,dd] of Object.entries(pl.days)){const b=el("button",(S.day==k?"on ":"")+(k==upDay?"up":""),dd.name);b.id="t"+k;b.style.minWidth="30%";
+ b.onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=k;S.step=0;save();render();if(typeof closeWelcome=="function")closeWelcome()};dv.append(b)}
 const list=$("#list");list.textContent="";
 const all=exs(S.plan,S.day),one=S.one!==false&&all.length>1;
 if(!(S.step>=0&&S.step<all.length))S.step=0;

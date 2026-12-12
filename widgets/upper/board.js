@@ -63,6 +63,7 @@ function refresh(){
  if(h){const has=!!token();h.hidden=has&&!syncErr;h.textContent=has?"Your last sync failed: "+syncErr+" Tap to open Sync and try again.":"Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub."}
  $("#me").textContent=(S.me&&S.me.name)||"Who are you?";
  if(!$("#v-board").hidden)renderBoard();
+ if(!$("#welcome").hidden)renderWelcome();
  if(!$("#v-settings").hidden)renderSettings();
  if(!$("#v-ranks").hidden)renderRanks()}
 function showWho(){
@@ -338,6 +339,22 @@ for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
 $("#me").onclick=showWho;
 $("#synchint").onclick=()=>openSettings();
 $("#gear").onclick=()=>{if(!$("#v-settings").hidden)$("#nav button[data-v=work]").click();else openSettings()};
+// ---- welcome screen on every launch ----
+let syncNote="";
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hr ago":new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})};
+function renderWelcome(){
+ const name=(S.me||{}).name,t=token();let at=0;try{at=+localStorage.upperSynced||0}catch(e){}
+ $("#wtitle").textContent=name?"Welcome back, "+name:"Welcome";
+ $("#wsync").textContent=!t?"Sync is off. Open Settings, the gear at the top right, to turn it on.":syncErr?"Your last sync failed. Open Settings to try again.":syncNote||("Synced"+(at?", last "+ago(at):"")+".");
+ const drafting=S.editing!=null||Object.values(S.draft||{}).some(a=>(a||[]).some(x=>x.ok));
+ $("#wresume").hidden=!drafting;$("#wresume").textContent=S.editing!=null?"Keep editing your workout":"Continue your workout";
+ $("#wask").textContent=drafting?"Or start something else":"What are you training today?"}
+function closeWelcome(){$("#welcome").hidden=true}
+function openWelcome(){renderWelcome();$("#welcome").hidden=false;scrollTo(0,0)}
+// pull my saved history on launch (reads only, writes nothing)
+function startupSync(){if(!token())return;restore().then(()=>{syncNote="Synced with GitHub.";renderWelcome()}).catch(e=>{const m=String(e&&e.message||e);syncNote=/Nothing saved/.test(m)?"Sync is on. Nothing saved yet.":"Couldn't reach GitHub. Your workouts are safe on this phone.";renderWelcome()})}
+$("#wresume").onclick=closeWelcome;$("#wskip").onclick=closeWelcome;$("#change").onclick=openWelcome;
 refresh();
+openWelcome();startupSync();
 if(!(S.me&&S.me.name))showWho();
 load().then(p=>{players=p;refresh()}).catch(()=>{});
