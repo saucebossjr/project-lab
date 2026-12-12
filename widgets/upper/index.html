@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Upper">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#1b1c1d">
+<meta name="theme-color" content="#0e1013">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icon.png">
 <title>Upper</title>
@@ -80,42 +80,49 @@ svg.body{width:100%;max-width:340px;height:auto;display:block;margin:12px auto}
 #sheet button+button{border-radius:14px;margin-top:8px;font-weight:600}
 </style>
 <style id="look">
-/* Plate look: yellow is the 15 kg plate, rank colors are the standard plate colors, and each exercise wears the stripe of what it trains. */
-:root{--bg:#1b1c1d;--card:#252627;--fill:#323435;--sep:#3d3f40;--dim:#a6a69e;--ink:#f1efe8;--tint:#f0c419;--green:#3fbf6d;--disp:"Futura-CondensedExtraBold","HelveticaNeue-CondensedBold","Arial Narrow",system-ui,sans-serif}
+/* Calm graphite with one soft blue. Stripes and rank colors are a matched set of muted tones. */
+:root{--bg:#0e1013;--card:#171a1f;--fill:#222730;--sep:#2c323c;--dim:#8b95a3;--ink:#f2f5f9;--tint:#5b9dff;--on:#06182f;--green:#37c887;--disp:"Futura-CondensedExtraBold","HelveticaNeue-CondensedBold","Arial Narrow",system-ui,sans-serif}
 html{background:var(--bg)}
 body{color:var(--ink);font-family:"Avenir Next",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:0}
-body::before{background:rgba(27,28,29,.85)}
+body::before{background:rgba(14,16,19,.85)}
 h1{font:36px/1 var(--disp);letter-spacing:.02em}
 .card{border-radius:12px}
 .card h2{font:23px/1.1 var(--disp);font-weight:400;letter-spacing:.015em}
 .card h2 span{font:19px var(--disp);letter-spacing:.03em;color:var(--tint)}
 .seg{background:var(--card)}
 .seg button{font:18px var(--disp);letter-spacing:.03em;font-weight:400}
-.seg button.on{background:var(--tint);color:#17140a;box-shadow:none}
+.seg button.on{background:var(--tint);color:var(--on);box-shadow:none}
 #me{background:var(--card);color:var(--tint)}
 #gear{flex:none;width:44px;padding:0;border-radius:22px;background:var(--card);color:var(--tint);display:flex;align-items:center;justify-content:center}
-#gear svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.done-btn,.card .done-btn{background:var(--tint);color:#17140a;font:23px var(--disp);letter-spacing:.04em}
+#gear svg{width:24px;height:24px;fill:currentColor;fill-rule:evenodd}
+.done-btn,.card .done-btn{background:var(--tint);color:var(--on);font:23px var(--disp);letter-spacing:.04em}
 .set input{font:27px/1 var(--disp);letter-spacing:.02em;min-height:50px}
-.set button{border-radius:10px;font-size:22px;color:#77786f}
-.set.ok button{background:var(--green);color:#0d1f14}
-.set.ok input{background:rgba(63,191,109,.18)}
+.set button{border-radius:10px;font-size:22px;color:#6b7482}
+.set.ok button{background:var(--green);color:#06281a}
+.set.ok input{background:rgba(55,200,135,.16)}
 input:focus,select:focus{outline:2px solid var(--tint)}
 label input[type=checkbox]:checked{border-color:var(--tint)}
-.r1{background:#ece9df;color:#000}.r2{background:#2f9e57;color:#fff}.r3{background:#2a6fdb;color:#fff}.r4{background:#f0c419;color:#000}.r5{background:#d6342b;color:#fff}
-#nav{background:rgba(27,28,29,.92)}
-#nav button{color:#8d8d86}#nav button.on{color:var(--tint)}
-#rest{background:rgba(50,52,53,.96);font:28px var(--disp);letter-spacing:.03em}
-#rest button{background:#4a4c4d;font:17px var(--disp)}
+.r1{background:#8b95a3;color:#0e1013}.r2{background:#37c887;color:#06281a}.r3{background:#5b9dff;color:#06182f}.r4{background:#b184ff;color:#1a0b33}.r5{background:#f5b84a;color:#2b1b00}
+#nav{background:rgba(14,16,19,.92)}
+#nav button{color:#7d8794}#nav button.on{color:var(--tint)}
+#rest{background:rgba(34,39,48,.96);font:28px var(--disp);letter-spacing:.03em}
+#rest button{background:#313846;font:17px var(--disp)}
 #sheet button{color:var(--tint)}
 #who{background:var(--bg)}
-#log p{color:#cfcdc4}
-.set input::placeholder{font:15px "Avenir Next",-apple-system,system-ui,sans-serif;letter-spacing:0;color:#6e6f68}
+#log p{color:#c3cad4}
+.set input::placeholder{font:15px "Avenir Next",-apple-system,system-ui,sans-serif;letter-spacing:0;color:#667080}
+#stepbar{margin:4px 0 10px}
+#stepbar .row2{display:flex;gap:6px;margin-top:6px}
+.stepseg{flex:1;min-height:14px;height:14px;padding:0;border-radius:7px;background:var(--fill)}
+.stepseg.cur{outline:2px solid var(--ink);outline-offset:2px}
+#stepnav{display:flex;gap:10px;margin:4px 0 8px}
+#stepnav button{flex:1;font:20px var(--disp);letter-spacing:.03em;min-height:52px}
+#stepnav .next{background:var(--tint);color:var(--on)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1 id="title">Workout</h1><div style="display:flex;gap:8px"><button id="me">Who are you?</button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></div></header>
+<header><h1 id="title">Workout</h1><div style="display:flex;gap:8px"><button id="me">Who are you?</button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.55 11.11 L22.18 11.32 L22.18 12.68 L19.55 12.89 L17.97 16.71 L19.68 18.72 L18.72 19.68 L16.71 17.97 L12.89 19.55 L12.68 22.18 L11.32 22.18 L11.11 19.55 L7.29 17.97 L5.28 19.68 L4.32 18.72 L6.03 16.71 L4.45 12.89 L1.82 12.68 L1.82 11.32 L4.45 11.11 L6.03 7.29 L4.32 5.28 L5.28 4.32 L7.29 6.03 L11.11 4.45 L11.32 1.82 L12.68 1.82 L12.89 4.45 L16.71 6.03 L18.72 4.32 L19.68 5.28 L17.97 7.29Z M12 8.6a3.4 3.4 0 1 0 .001 0Z"/></svg></button></div></header>
 <section id="v-work">
 <select id="plan" aria-label="Workout plan" style="margin:8px 0"></select>
 <p class="sub" id="plandesc"></p>
@@ -130,7 +137,9 @@ label input[type=checkbox]:checked{border-color:var(--tint)}
 <p class="cue" style="margin-top:8px">Add weight (smallest step) once you hit the top of the rep range on every set with clean form. Log each dumbbell's weight, not the pair.</p>
 </details>
 <details class="card" id="warm"><summary>Warm-up (5 min)</summary></details>
+<div id="stepbar" hidden></div>
 <div id="list"></div>
+<div id="stepnav" hidden></div>
 <button class="done-btn" id="finish">Finish workout</button>
 <details class="card"><summary>History</summary><div id="log"></div></details>
 </section>
@@ -155,8 +164,8 @@ function nudge(id,range,prev){
 const WARM_UP=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
 const WARM_LOW=["Bike or brisk walk, 3 min","Bodyweight squats, 10 reps","Hip circles and leg swings, 10 each side","Empty bar or very light first exercise, 8 reps","Medium first exercise, 5 reps"];
 const LOWER=new Set(["sq","ssq","gsq","lp","rdl","dl","lc","llc","le","cr","ht"]);
-// the plate stripe: push red, pull blue, legs green, arms yellow, core white
-const PLATE={push:"#d6342b",pull:"#2a6fdb",legs:"#2f9e57",arms:"#f0c419",core:"#ece9df"};
+// the stripe: push coral, pull blue, legs green, arms amber, core gray
+const PLATE={push:"#ff7a6b",pull:"#5b9dff",legs:"#37c887",arms:"#f5b84a",core:"#c5ccd6"};
 function plateColor(id){const m=((MUS[id]||"").split("·")[0]).toLowerCase();
  return /quad|hamstring|glute|calves/.test(m)?PLATE.legs:/back|lat|rear/.test(m)?PLATE.pull:/bicep|tricep|forearm/.test(m)?PLATE.arms:/core/.test(m)?PLATE.core:PLATE.push}
 // plates per side, for barbell lifts, with a 45 lb bar
@@ -170,7 +179,7 @@ async function keepAwake(){try{if("wakeLock" in navigator&&!wake){wake=await nav
 function letSleep(){try{if(wake)wake.release()}catch(e){}wake=null}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Object.values(S.draft).some(a=>(a||[]).some(x=>x.ok)))keepAwake()});
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let S={plan:"upper",day:"A",draft:{},last:{},log:[],warm:[]};
+let S={one:true,step:0,plan:"upper",day:"A",draft:{},last:{},log:[],warm:[]};
 try{Object.assign(S,JSON.parse(localStorage.upper||"{}"))}catch(e){}
 const save=()=>{try{localStorage.upper=JSON.stringify(S)}catch(e){}};
 let end=0;
@@ -185,9 +194,22 @@ const ps=$("#plan");if(!ps.options.length)for(const [k,q] of Object.entries(PLAN
 ps.value=PLANS[S.plan]?S.plan:"upper";
 const dv=$("#days");dv.textContent="";
 for(const [k,dd] of Object.entries(pl.days)){const b=el("button",S.day==k?"on":"",dd.name);b.id="t"+k;b.style.minWidth="30%";
- b.onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=k;save();render()};dv.append(b)}
+ b.onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=k;S.step=0;save();render()};dv.append(b)}
 const list=$("#list");list.textContent="";
-for(const [id,name,n,reps,rest,cue] of exs(S.plan,S.day)){
+const all=exs(S.plan,S.day),one=S.one!==false&&all.length>1;
+if(!(S.step>=0&&S.step<all.length))S.step=0;
+$("#stepbar").hidden=!one;$("#stepnav").hidden=!one;
+if(one){
+ const sb=$("#stepbar"),row=el("div","row2");sb.textContent="";
+ all.forEach(([xid,xn],i)=>{const sg=el("button","stepseg"+(i==S.step?" cur":""));sg.setAttribute("aria-label","Exercise "+(i+1)+": "+xn);
+  if((S.draft[xid]||[]).some(q=>q.ok))sg.style.background=plateColor(xid);
+  sg.onclick=()=>{S.step=i;save();render();scrollTo(0,0)};row.append(sg)});
+ sb.append(el("p","sub","Exercise "+(S.step+1)+" of "+all.length),row);
+ const nv=$("#stepnav");nv.textContent="";
+ if(S.step>0){const bk=el("button",null,"Back");bk.onclick=()=>{S.step--;save();render();scrollTo(0,0)};nv.append(bk)}
+ if(S.step<all.length-1){const nx=el("button","next","Next exercise");nx.onclick=()=>{S.step++;save();render();scrollTo(0,0)};nv.append(nx)}
+}
+for(const [id,name,n,reps,rest,cue] of (one?[all[S.step]]:all)){
  const c=el("div","card"),h=el("h2",null,name);c.style.borderLeft="6px solid "+plateColor(id);c.style.borderRadius="4px 12px 12px 4px";h.append(el("span",null,n+" x "+reps));c.append(h);
  if(MUS[id]){const [main,help]=MUS[id].split(" · ");c.append(el("p","last","Works "+main.toLowerCase()+(help?", with help from "+help:"")))}
  const prev=S.last[id]||[];
@@ -228,7 +250,7 @@ S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+"
  const ed=el("button",null,"Edit this workout");ed.style.marginTop="8px";ed.style.marginRight="8px";
  ed.onclick=()=>{
   if(Object.values(S.draft).some(a=>(a||[]).some(s=>s.ok)))return sheet("Finish or clear the workout you're logging first.");
-  S.prevDay=S.day;S.prevPlan=S.plan;S.plan=PLANS[w.plan]?w.plan:"upper";S.day=w.day;S.editing=wi;S.extra={};
+  S.prevDay=S.day;S.prevPlan=S.plan;S.plan=PLANS[w.plan]?w.plan:"upper";S.day=w.day;S.editing=wi;S.extra={};S.step=0;
   for(const [id,,n] of exs(w.plan,w.day)){const a=w.sets[id]||[];S.draft[id]=a.map(s=>({w:s.w,r:s.r,ok:true}));if(a.length>n)S.extra[id]=a.length-n}
   save();render();scrollTo(0,0)};
  d.append(ed,del);d.style.marginTop="10px";log.append(d)})
@@ -241,7 +263,7 @@ renderWarm();
 $("#editcancel").onclick=()=>{for(const [id] of exs(S.plan,S.day))delete S.draft[id];S.extra={};S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null;save();render()};
 $("#plan").onchange=()=>{const v=$("#plan").value;
  if(S.editing!=null||Object.values(S.draft).some(a=>(a||[]).some(x=>x.ok))){$("#plan").value=PLANS[S.plan]?S.plan:"upper";return sheet("Finish or clear the workout you're logging first.")}
- S.plan=v;S.day=Object.keys(PLANS[v].days)[0];S.extra={};save();render()};
+ S.plan=v;S.day=Object.keys(PLANS[v].days)[0];S.extra={};S.step=0;save();render()};
 $("#finish").onclick=()=>{
  const sets={};for(const [id] of exs(S.plan,S.day)){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
@@ -251,7 +273,7 @@ $("#finish").onclick=()=>{
  if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null}
  else{S.log.unshift(entry);Object.assign(S.last,sets)}
  for(const [id] of exs(entry.plan,entry.day)){delete S.draft[id];if(S.extra)delete S.extra[id]}
- if(!old){const ks=Object.keys(planOf(S.plan).days);S.day=ks[(ks.indexOf(S.day)+1)%ks.length]}S.warm=old?S.warm:[];end=0;letSleep();save();
+ if(!old){const ks=Object.keys(planOf(S.plan).days);S.day=ks[(ks.indexOf(S.day)+1)%ks.length]}S.warm=old?S.warm:[];S.step=0;end=0;letSleep();save();
  document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();if(pr)sheet(pr)})};
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));

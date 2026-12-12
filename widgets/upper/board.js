@@ -44,7 +44,7 @@ function field(label,input){const l=el("label","field",label);l.style.display="b
 function pick(options,value,on){const s=el("select");for(const [v,t] of options){const o=el("option",null,t);o.value=v;s.append(o)}s.value=value;s.onchange=()=>on(s.value);return s}
 function card(title){const c=el("div","card");if(title)c.append(el("h2",null,title));return c}
 
-const COLORS=["#4a4b4c","#ece9df","#2f9e57","#2a6fdb","#f0c419","#d6342b"]; // no data, then the plate colors: white, green, blue, yellow, red
+const COLORS=["#2a2f38","#8b95a3","#37c887","#5b9dff","#b184ff","#f5b84a"]; // no data, then gray, green, blue, purple, amber
 function profileFields(done){
  const num=(key,label)=>{const i=el("input");i.inputMode="decimal";i.value=S.me[key]||"";i.onchange=()=>{S.me[key]=i.value;save();done()};return field(label,i)};
  const h=el("div","row");h.append(num("ft","Height (ft)"),num("in","Height (in)"));
@@ -83,12 +83,12 @@ function bodyMap(lifts){
  const n={};for(const g of GROUPS)n[g[0]]=rankOf(g,lifts);
  // shapes are drawn for one half of the body and mirrored
  const half=(x,d,fill)=>[1,-1].map(m=>`<path transform="translate(${x} 0) scale(${m} 1)" d="${d}" ${fill}/>`).join("");
- const base=x=>`<g fill="#38393a"><circle cx="${x}" cy="23" r="15"/><rect x="${x-7}" y="34" width="14" height="18"/>`+
+ const base=x=>`<g fill="#232830"><circle cx="${x}" cy="23" r="15"/><rect x="${x-7}" y="34" width="14" height="18"/>`+
   half(x,"M0 48H10C18 54 30 54 40 60C50 64 54 74 53 86L34 90C33 110 27 122 27 136C28 148 31 158 32 170L0 176Z","")+
   half(x,"M40 62C54 66 58 84 60 104C62 118 66 126 68 140C72 154 74 170 76 184C78 195 71 199 67 193C62 178 56 160 52 146C47 134 43 122 41 110C37 96 33 86 34 74Z","")+
   half(x,"M2 170L32 166C36 190 34 214 28 232C31 250 27 266 23 288H12C12 266 7 250 9 232C5 214 2 192 2 170Z","")+"</g>";
- const part=(k,x,d)=>half(x,d,`fill="${COLORS[n[k]]}" stroke="#1b1c1d" stroke-width="2"`);
- const num=(k,x,y)=>`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${n[k]==1||n[k]==4?"#000":"#fff"}">${n[k]||"–"}</text>`;
+ const part=(k,x,d)=>half(x,d,`fill="${COLORS[n[k]]}" stroke="#0e1013" stroke-width="2"`);
+ const num=(k,x,y)=>`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${n[k]?"#0e1013":"#c5ccd6"}">${n[k]||"–"}</text>`;
  const front=80,back=240,delt="M32 59C47 57 57 68 56 87C49 87 40 80 34 72Z";
  const svg=base(front)+base(back)+
   part("chest",front,"M1 61C13 58 28 59 35 70C39 82 35 93 24 96C13 98 4 95 1 91Z")+part("shoulders",front,delt)+
@@ -118,7 +118,9 @@ function renderSettings(){
  const who=card("You");who.append(el("p","cue","Playing as "+(S.me.name||"nobody yet")+"."));
  const sw=el("button",null,"Switch person");sw.style.marginTop="8px";sw.onclick=showWho;who.append(sw);
  who.append(el("p","cue","Height and weight stay on this phone."),...profileFields(renderSettings));
- box.append(who,shareCard())}
+ const wk=card("Workout screen"),lb=el("label"),cb=el("input");cb.type="checkbox";cb.checked=S.one!==false;
+ cb.onchange=()=>{S.one=cb.checked;S.step=0;save();render()};lb.append(cb,"Show one exercise at a time");wk.append(lb);
+ box.append(who,wk,shareCard())}
 
 function renderRanks(){
  const box=$("#v-ranks");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
@@ -270,7 +272,7 @@ function prCheck(sets){
  return out.length?"New PR"+(out.length>1?"s":"")+": "+out.join("; ")+".":""}
 const entryTime=w=>+w.at||Date.parse(w.date)||0;
 function seriesFor(lift){
- const my=slug((S.me||{}).name||""),COL=["#f0c419","#4aa3ff","#3fbf6d","#d6342b"];
+ const my=slug((S.me||{}).name||""),COL=["#5b9dff","#ff7a6b","#37c887","#f5b84a"];
  const list=(players||[]).map(p=>({id:p.id,name:p.name,log:p.id==my?S.log:p.log}));
  if(my&&!list.some(x=>x.id==my))list.push({id:my,name:S.me.name,log:S.log});
  list.sort((a,b)=>(b.id==my)-(a.id==my)); // me first, so my line keeps the same color
