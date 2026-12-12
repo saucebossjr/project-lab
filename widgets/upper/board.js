@@ -19,6 +19,10 @@ function mine(){
  for(const id of SHARED){
   const sessions=S.log.map(w=>topSet(w.sets[id])).filter(Boolean); // newest first
   if(sessions.length)out[id]={best:topSet(sessions),start:sessions[sessions.length-1]}}
+ const pub=(players||[]).find(p=>p.id==slug((S.me||{}).name||""));
+ for(const id of SHARED){
+  const p=pub&&pub.lifts[id];
+  if(p&&e1(p.best))out[id]={best:topSet([p.best,out[id]&&out[id].best].filter(Boolean)),start:p.start||(out[id]&&out[id].start)||p.best}}
  return out}
 function rankOf(g,lifts){
  const me=S.me||{},bw=+me.bw,max=e1(lifts[g[2]]&&lifts[g[2]].best);
@@ -30,16 +34,72 @@ function field(label,input){const l=el("label","field",label);l.style.display="b
 function pick(options,value,on){const s=el("select");for(const [v,t] of options){const o=el("option",null,t);o.value=v;s.append(o)}s.value=value;s.onchange=()=>on(s.value);return s}
 function card(title){const c=el("div","card");if(title)c.append(el("h2",null,title));return c}
 
+const COLORS=["#48484a","#aeaeb2","#30d158","#0a84ff","#bf5af2","#ff453a"];
+function profileFields(done){
+ const num=(key,label)=>{const i=el("input");i.inputMode="decimal";i.value=S.me[key]||"";i.onchange=()=>{S.me[key]=i.value;save();done()};return field(label,i)};
+ const h=el("div","row");h.append(num("ft","Height (ft)"),num("in","Height (in)"));
+ return [h,num("bw","Body weight (lb)"),field("Strength standards",pick([["","Choose"],["m","Men's"],["f","Women's"]],S.me.sex||"",v=>{S.me.sex=v;save();done()}))]}
+
+// each person on this phone keeps their own history and profile
+function choose(name){
+ const old=(S.me||{}).name;
+ if(old&&old!=name){
+  S.people=S.people||{};S.people[old]={draft:S.draft,last:S.last,log:S.log,warm:S.warm,me:S.me};
+  Object.assign(S,S.people[name]||{draft:{},last:{},log:[],warm:[],me:{}})}
+ S.me=Object.assign({sex:"",bw:""},S.me,{name});save();
+ document.querySelectorAll("#warm input").forEach((c,i)=>c.checked=!!S.warm[i]);render()}
+function refresh(){
+ $("#me").textContent=(S.me&&S.me.name)||"Who are you?";
+ if(!$("#v-board").hidden)renderBoard();
+ if(!$("#v-ranks").hidden)renderRanks()}
+function showWho(){
+ if($("#who"))$("#who").remove();
+ const o=el("div"),box=el("div");o.id="who";o.append(box);document.body.append(o);
+ const profile=()=>{box.textContent="";box.append(el("h1",null,"Hey "+S.me.name),el("p","sub","Used for your ranks. Stays on this phone."));
+  const b=el("button","done-btn","Let's lift");b.onclick=()=>{o.remove();refresh()};box.append(...profileFields(()=>{}),b)};
+ const go=name=>{choose(name);refresh();profile()};
+ box.append(el("h1",null,"Who are you?"),el("p","sub","This phone will remember."));
+ for(const n of [...new Set(["Karter","Calvin",...(players||[]).map(p=>p.name),...Object.keys(S.people||{})])]){const b=el("button",null,n);b.onclick=()=>go(n);box.append(b)}
+ const name=el("input");name.maxLength=20;const add=el("button",null,"I'm someone new");
+ add.onclick=()=>{if(slug(name.value))go(name.value.trim())};
+ box.append(field("New name",name),add);
+ if(S.me&&S.me.name){const c=el("button",null,"Cancel");c.onclick=()=>o.remove();box.append(c)}}
+
+// front and back figure, colored by rank
+function bodyMap(lifts){
+ const n={};for(const g of GROUPS)n[g[0]]=rankOf(g,lifts);
+ // shapes are drawn for one half of the body and mirrored
+ const half=(x,d,fill)=>[1,-1].map(m=>`<path transform="translate(${x} 0) scale(${m} 1)" d="${d}" ${fill}/>`).join("");
+ const base=x=>`<g fill="#2c2c2e"><circle cx="${x}" cy="23" r="15"/><rect x="${x-7}" y="34" width="14" height="18"/>`+
+  half(x,"M0 48H10C18 54 30 54 40 60C50 64 54 74 53 86L34 90C33 110 27 122 27 136C28 148 31 158 32 170L0 176Z","")+
+  half(x,"M40 62C54 66 58 84 60 104C62 118 66 126 68 140C72 154 74 170 76 184C78 195 71 199 67 193C62 178 56 160 52 146C47 134 43 122 41 110C37 96 33 86 34 74Z","")+
+  half(x,"M2 170L32 166C36 190 34 214 28 232C31 250 27 266 23 288H12C12 266 7 250 9 232C5 214 2 192 2 170Z","")+"</g>";
+ const part=(k,x,d)=>half(x,d,`fill="${COLORS[n[k]]}" stroke="#1c1c1e" stroke-width="2"`);
+ const num=(k,x,y)=>`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${n[k]==1||n[k]==2?"#000":"#fff"}">${n[k]||"–"}</text>`;
+ const front=80,back=240,delt="M32 59C47 57 57 68 56 87C49 87 40 80 34 72Z";
+ const svg=base(front)+base(back)+
+  part("chest",front,"M1 61C13 58 28 59 35 70C39 82 35 93 24 96C13 98 4 95 1 91Z")+part("shoulders",front,delt)+
+  part("biceps",front,"M40 82C51 83 57 94 59 108C60 119 56 125 51 124C44 116 38 99 40 82Z")+
+  part("back",back,"M0 46L10 51C18 57 27 57 33 63C37 76 34 89 30 101C24 115 13 128 0 135Z")+part("shoulders",back,delt)+
+  part("triceps",back,"M39 80C52 83 58 96 60 112C61 123 57 129 52 127C45 117 37 99 39 80Z")+
+  [-1,1].map(m=>num("chest",front+m*18,77)+num("shoulders",front+m*45,71)+num("biceps",front+m*50,104)+num("shoulders",back+m*45,71)+num("triceps",back+m*50,105)).join("")+
+  num("back",back,88)+
+  [["Front",front],["Back",back]].map(([t,x])=>`<text x="${x}" y="306" text-anchor="middle" font-size="12" fill="#98989f">${t}</text>`).join("");
+ const c=card("Your strength ranks"),pic=el("div");
+ pic.innerHTML=`<svg class="body" viewBox="0 0 320 312" role="img" aria-label="Body diagram of your ranks, listed below">${svg}</svg>`;
+ c.append(pic);
+ for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]+(g[5]?" (rough)":"")),el("span","chip r"+n[g[0]],n[g[0]]?n[g[0]]+" of 5 · "+TIERS[n[g[0]]]:"No rank yet"));c.append(l)}
+ const key=el("div");key.style.marginTop="8px";for(let i=1;i<6;i++)key.append(el("span","chip r"+i,i+" "+TIERS[i]));c.append(key);
+ if(!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=showWho;c.append(b)}
+ return c}
+
 function renderRanks(){
  const box=$("#v-ranks");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
- const set=card("About you");set.append(el("p","cue","Body weight and table choice stay on this phone."));
- const bw=el("input");bw.inputMode="decimal";bw.value=S.me.bw;bw.onchange=()=>{S.me.bw=bw.value;save();renderRanks()};
- set.append(field("Body weight (lb)",bw),field("Standards table",pick([["","Choose"],["m","Men's"],["f","Women's"]],S.me.sex,v=>{S.me.sex=v;save();renderRanks()})));
+ const set=card("About you");set.append(el("p","cue","Height and weight stay on this phone."),...profileFields(renderRanks));
  box.append(set);
  const lifts=mine();
  for(const g of GROUPS){
   const n=rankOf(g,lifts),c=card(g[1]),best=lifts[g[2]]&&e1(lifts[g[2]].best);
-  c.style.borderLeft="6px solid";c.style.borderColor=["#30303b","#9a9aa6","#73d39b","#6fb4ff","#b69af7","#ff6b6b"][n];
   c.append(chip(n,n?"Rank "+n:"Rank"),el("p","cue",g[3]+(g[5]?" (rough: machines differ)":"")+(best?" · est. max "+Math.round(best)+" lb":" · finish a workout with this lift")));
   if(n&&n<5)c.append(el("p","last",TIERS[n+1]+" at about "+Math.ceil(g[4][S.me.sex][n]*S.me.bw)+" lb"));
   box.append(c)}
@@ -55,11 +115,7 @@ async function load(){
 function shareCard(){
  S.me=S.me||{name:"",sex:"",bw:""};
  const c=card("Share my stats");c.append(el("p","cue","Copy, then paste to your Claude. Only your nickname, lifts and ranks are included. The site is public."));
- const name=el("input");name.maxLength=20;name.value=S.me.name;name.oninput=()=>{S.me.name=name.value;save()};
- const names=[...new Set(["Karter","Calvin",...(players||[]).map(p=>p.name)])],other=field("Nickname",name);
- const known=names.includes(S.me.name);other.hidden=!S.me.name||known;
- const who=pick([["","Choose"],...names.map(n=>[n,n]),["+","Someone new"]],known?S.me.name:S.me.name?"+":"",v=>{
-  other.hidden=v!="+";S.me.name=v=="+"?"":v;name.value=S.me.name;save()});
+ c.append(el("p","last","Sharing as "+(S.me.name||"(pick who you are up top)")));
  const b=el("button","done-btn","Copy my stats"),note=el("p","cue"),out=el("textarea");out.hidden=true;out.rows=6;out.style.width="100%";
  b.style.marginTop="12px";
  b.onclick=async()=>{
@@ -70,10 +126,11 @@ function shareCard(){
   const text="Update my stats on the gym leaderboard. Repo saucebossjr/project-lab, follow widgets/upper/players/README.md.\n"+JSON.stringify({id,name:S.me.name.trim(),updated:new Date().toLocaleDateString('en-CA'),lifts,ranks});
   try{await navigator.clipboard.writeText(text);note.textContent="Copied. Paste it to your Claude."}
   catch(e){out.hidden=false;out.value=text;out.select();note.textContent="Select and copy the text below."}};
- c.append(field("Who are you?",who),other,b,note,out);return c}
+ c.append(b,note,out);return c}
 
 function renderBoard(){
- const box=$("#v-board");box.textContent="";
+ const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
+ box.append(bodyMap(mine()));
  if(!players){box.append(el("p","sub","Loading..."),shareCard());return}
  if(!players.length){const c=card("No one yet");c.append(el("p","cue","Share your stats below to get on the board."));box.append(c,shareCard());return}
  const lift=view.lift,pounds=(p,k="best")=>e1(p.lifts[lift]&&p.lifts[lift][k]);
@@ -103,5 +160,11 @@ function renderBoard(){
 
 for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
  for(const x of document.querySelectorAll("#nav button")){x.classList.toggle("on",x==b);$("#v-"+x.dataset.v).hidden=x!=b}
+ $("#title").textContent=b.textContent;scrollTo(0,0);
  if(b.dataset.v=="ranks")renderRanks();
  if(b.dataset.v=="board"){renderBoard();load().then(p=>{players=p;renderBoard()}).catch(()=>{players=players||[];renderBoard()})}};
+
+$("#me").onclick=showWho;
+refresh();
+if(!(S.me&&S.me.name))showWho();
+load().then(p=>{players=p;refresh()}).catch(()=>{});

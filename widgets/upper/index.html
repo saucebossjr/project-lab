@@ -5,49 +5,86 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Upper">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="theme-color" content="#101014">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icon.png">
 <title>Upper</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#101014;color:#eee;font:16px/1.4 -apple-system,system-ui,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 14px calc(120px + env(safe-area-inset-bottom));max-width:520px;margin:auto}
-h1{font-size:26px}
-.sub,.cue,.last{color:#9a9aa6;font-size:13px}
-.tabs{display:flex;gap:8px;margin:14px 0}
-button{font:inherit;color:inherit;background:#1b1b22;border:0;border-radius:12px;padding:11px;cursor:pointer}
-.tabs button{flex:1;font-weight:600}
-.tabs button.on,.done-btn{background:#b69af7;color:#14101f}
-.card{background:#1b1b22;border-radius:16px;padding:14px;margin-bottom:10px}
-.card h2{font-size:17px;display:flex;justify-content:space-between;gap:10px}
-.card h2 span{color:#b69af7;font-size:15px;white-space:nowrap}
-.set{display:grid;grid-template-columns:22px 1fr 1fr 48px;gap:8px;align-items:center;margin-top:8px}
-input{width:100%;font:inherit;font-size:17px;color:#eee;background:#101014;border:1px solid #30303b;border-radius:10px;padding:9px;text-align:center}
-.set button{background:#101014;border:1px solid #30303b;height:42px;padding:0;font-size:20px}
-.set.ok button{background:#73d39b;border-color:#73d39b;color:#08140d}
-details{margin-bottom:10px}summary{cursor:pointer;font-weight:600}
-label{display:flex;gap:10px;align-items:center;margin-top:10px}
-label input{width:22px;height:22px;accent-color:#b69af7}
-.done-btn{width:100%;font-weight:700;margin:6px 0 14px}
-#rest{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:492px;margin:auto;background:#2a2a35;border-radius:14px;padding:14px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
-#rest[hidden]{display:none}
-#log p{font-size:13px;color:#c5c5cf;margin-top:6px}
-.tabs button.on{background:#b69af7;color:#14101f}
-select,.field input{width:100%;font:inherit;color:#eee;background:#101014;border:1px solid #30303b;border-radius:10px;padding:9px;margin-top:6px;text-align:left}
-.field{display:block;margin-top:10px;font-size:13px;color:#9a9aa6}
-.line{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #30303b}
-.vs{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;padding:8px 0;border-top:1px solid #30303b;text-align:center;font-size:14px}
-.vs .win{color:#73d39b;font-weight:700}
-.chip{display:inline-block;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;margin:4px 4px 0 0;color:#0d0d10}
-.r0{background:#30303b;color:#c5c5cf}.r1{background:#9a9aa6}.r2{background:#73d39b}.r3{background:#6fb4ff}.r4{background:#b69af7}.r5{background:#ff6b6b}
+:root{color-scheme:dark;--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--sep:rgba(84,84,88,.55);--dim:#98989f;--tint:#bf5af2;--green:#30d158}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{color:#fff;font:17px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.01em;max-width:520px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(150px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+body::before{content:"";position:fixed;z-index:5;top:0;left:0;right:0;height:env(safe-area-inset-top);background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+h1{font-size:34px;font-weight:700;letter-spacing:-.02em}
+h2{font-size:17px;font-weight:600}
+.sub,.cue,.last{color:var(--dim);font-size:13px}
+.cue,.last{margin-top:4px}
+button{font:inherit;color:inherit;border:0;background:var(--fill);border-radius:12px;min-height:44px;padding:10px 14px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .1s,opacity .1s}
+button:active{opacity:.7;transform:scale(.97)}
+#me{flex:none;border-radius:22px;background:var(--card);color:var(--tint);font-size:15px;font-weight:600;padding:0 16px}
+.seg{display:flex;background:var(--card);border-radius:11px;padding:2px;margin:12px 0}
+.seg button{flex:1;background:none;border-radius:9px;min-height:36px;padding:6px;font-size:15px;font-weight:600}
+.seg button.on{background:#636366;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.card h2 span{color:var(--tint);font-size:15px;white-space:nowrap}
+.set{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:10px}
+input,select,textarea{-webkit-appearance:none;appearance:none;width:100%;min-height:44px;font:inherit;color:#fff;background:var(--fill);border:0;border-radius:10px;padding:9px 12px}
+input:focus,select:focus{outline:2px solid var(--tint)}
+.set input{text-align:center;font-variant-numeric:tabular-nums}
+input::placeholder{color:#636366}
+.set button{padding:0;border-radius:22px;font-size:20px;color:#636366}
+.set.ok button{background:var(--green);color:#000}
+.set.ok input{background:rgba(48,209,88,.16)}
+details summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:24px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"\203A";color:#636366;font-size:24px;line-height:1;transition:transform .2s}
+details[open]>summary::after{transform:rotate(90deg)}
+label{display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px}
+label input[type=checkbox]{flex:none;width:24px;height:24px;min-height:0;padding:0;border-radius:12px;border:2px solid #636366;background:none}
+label input[type=checkbox]:checked{border:7px solid var(--tint);background:#fff}
+.field{display:block;margin-top:12px;font-size:13px;color:var(--dim)}
+.field input,.field select{margin-top:6px;font-size:17px}
+select{padding-right:34px;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2398989f' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
+.done-btn{display:block;width:100%;min-height:52px;border-radius:14px;background:var(--tint);color:#fff;font-weight:600;margin:12px 0}
+.card .done-btn{margin-bottom:0}
+.line{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;border-top:.5px solid var(--sep);font-variant-numeric:tabular-nums}
+h2+.line{margin-top:10px}
+.vs{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:6px;align-items:center;min-height:40px;border-top:.5px solid var(--sep);text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.vs .win{color:var(--green);font-weight:700}
+.card>select{margin-top:10px}
+.chip{display:inline-block;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:600;margin:4px 4px 0 0;white-space:nowrap}
+.r0{background:var(--fill);color:var(--dim)}.r1{background:#aeaeb2;color:#000}.r2{background:#30d158;color:#000}.r3{background:#0a84ff;color:#fff}.r4{background:#bf5af2;color:#fff}.r5{background:#ff453a;color:#fff}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+#v-board>.field{margin:4px 0 12px}
+svg.body{width:100%;max-width:340px;height:auto;display:block;margin:12px auto}
+#nav{position:fixed;z-index:6;left:0;right:0;bottom:0;display:flex;justify-content:center;background:rgba(22,22,23,.85);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-top:.5px solid var(--sep);padding:4px 0 max(6px,env(safe-area-inset-bottom))}
+#nav button{flex:1;max-width:173px;background:none;color:#8e8e93;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:600;padding:4px}
+#nav button.on{color:var(--tint)}
+#nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#rest{position:fixed;z-index:6;left:16px;right:16px;bottom:calc(68px + max(6px,env(safe-area-inset-bottom)));max-width:488px;margin:auto;background:rgba(58,58,60,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:18px;padding:8px 8px 8px 20px;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#rest button{background:#636366;font-size:15px;font-weight:600}
+#log p{font-size:13px;color:#c7c7cc;margin-top:8px}
+#who,#sheet{position:fixed;inset:0;z-index:9}
+#who{background:#000;overflow:auto;padding:calc(48px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}
+#who>div{max-width:480px;margin:auto}
+#who>div>button{display:block;width:100%;min-height:54px;margin-top:12px;border-radius:14px;font-weight:600}
+#who>div>.done-btn{background:var(--tint);margin-top:24px}
+#sheet{background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:8px 8px max(8px,env(safe-area-inset-bottom))}
+#sheet>div{width:100%;max-width:500px}
+#sheet p{background:var(--card);border-radius:14px 14px 0 0;padding:14px;text-align:center;font-size:13px;color:var(--dim);border-bottom:.5px solid var(--sep)}
+#sheet button{display:block;width:100%;min-height:56px;font-size:19px;color:#0a84ff;background:var(--card);border-radius:0 0 14px 14px}
+#sheet button+button{border-radius:14px;margin-top:8px;font-weight:600}
 </style>
 </head>
 <body>
-<h1>Upper</h1>
-<nav class="tabs" id="nav"><button data-v="work" class="on">Workout</button><button data-v="board">Leaderboard</button><button data-v="ranks">Ranks</button></nav>
+<header><h1 id="title">Workout</h1><button id="me">Who are you?</button></header>
 <section id="v-work">
 <p class="sub">Seated or lying. Alternate the two days.</p>
-<div class="tabs"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button></div>
+<div class="seg"><button id="tA">Chest + Tris</button><button id="tB">Back + Bis</button></div>
 <details class="card"><summary>Read before lifting</summary>
 <p class="cue" style="margin-top:8px">If you're coming back from an injury, get the OK from your doctor or PT first and stay within what they allow. Have your partner help with dumbbells, plates and pins when you need it.</p>
 <p class="cue" style="margin-top:8px">Shoulders: stop on sharp pain, clicking or a slipping feeling. No dips, nothing behind the neck, don't stretch deep at the bottom. Leave 2 reps in the tank.</p>
@@ -60,6 +97,7 @@ select,.field input{width:100%;font:inherit;color:#eee;background:#101014;border
 </section>
 <section id="v-board" hidden></section>
 <section id="v-ranks" hidden></section>
+<nav id="nav"><button data-v="work" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h2M4 8v8M7 5v14M7 12h10M17 5v14M20 8v8M20 12h2"/></svg>Workout</button><button data-v="board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 1.5 4 4 4M16 6h4c0 3-1.5 4-4 4M12 13v4M8 20h8M10 17h4"/></svg>Leaderboard</button><button data-v="ranks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></svg>Ranks</button></nav>
 <div id="rest" hidden><span></span><button>Skip</button></div>
 <script>
 const DAYS={
@@ -99,7 +137,7 @@ for(const [id,name,n,reps,rest,cue] of DAYS[S.day]){
  for(let i=0;i<n;i++){
   const s=sets[i]=sets[i]||{w:"",r:"",ok:false},p=prev[i]||{},row=el("div","set"+(s.ok?" ok":""));
   row.append(el("span","sub",i+1));
-  for(const [k,ph] of [["w","lb"],["r","reps"]]){const inp=el("input");inp.inputMode="decimal";inp.placeholder=p[k]?p[k]+" "+ph:ph;inp.value=s[k];inp.setAttribute("aria-label",name+" set "+(i+1)+" "+ph);inp.oninput=()=>{s[k]=inp.value;save()};row.append(inp)}
+  for(const [k,ph] of [["w","lb"],["r","reps"]]){const inp=el("input");inp.inputMode=k=="w"?"decimal":"numeric";inp.placeholder=p[k]?p[k]+" "+ph:ph;inp.value=s[k];inp.setAttribute("aria-label",name+" set "+(i+1)+" "+ph);inp.oninput=()=>{s[k]=inp.value;save()};row.append(inp)}
   const b=el("button",null,"✓");b.setAttribute("aria-label","Set done");
   b.onclick=()=>{s.ok=!s.ok;
    if(s.ok){const f=row.querySelectorAll("input");["w","r"].forEach((k,j)=>{if(!s[k]&&p[k]){s[k]=p[k];f[j].value=p[k]}});end=Date.now()+rest*1000}else end=0;
@@ -116,12 +154,16 @@ WARM.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.check
 for(const d of ["A","B"])$("#t"+d).onclick=()=>{S.day=d;save();render()};
 $("#finish").onclick=()=>{
  const sets={};for(const [id] of DAYS[S.day]){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
- if(!Object.keys(sets).length)return alert("Check off at least one set first.");
- if(!confirm("Save this workout?"))return;
+ if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
+ sheet("Save this workout?","Save Workout",()=>{
  S.log.unshift({date:new Date().toLocaleDateString(),day:S.day,sets});Object.assign(S.last,sets);
  for(const [id] of DAYS[S.day])delete S.draft[id];
  S.day=S.day=="A"?"B":"A";S.warm=[];end=0;save();
- document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0)};
+ document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0)})};
+function sheet(msg,ok,run){
+ const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
+ if(ok){const b=el("button",null,ok);b.onclick=()=>{o.remove();run()};box.append(b)}
+ close.onclick=()=>o.remove();box.append(close);o.append(box);document.body.append(o)}
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script>
