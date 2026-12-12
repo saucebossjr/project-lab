@@ -22,7 +22,7 @@ const SITE_REPO = "https://github.com/saucebossjr/project-lab";
 const PROJECTS = [
   {
     title: "Upper Body Tracker",
-    desc: "Seated and lying upper body days (chest and triceps, back and biceps) with set checklists, weights and a rest timer.",
+    desc: "Three days: chest and triceps, back and biceps, and legs. Set checklists, weights, a rest timer, and a leaderboard that syncs from the app.",
     url: "widgets/upper/",
     source: "widgets/upper/index.html",
     tags: ["widget", "fitness"],

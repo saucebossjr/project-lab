@@ -1,5 +1,5 @@
 // Leaderboard, 1v1 and ranks. Body weight stays in localStorage and is never shared.
-const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine"};
+const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine",sq:"Barbell squat",rdl:"Romanian deadlift",lp:"Leg press"};
 // One-rep max as a multiple of body weight: Novice..Elite cutoffs start at index 1.
 // Source: strengthlevel.com standards pages, read 2026-12-11. Dumbbell lifts are per dumbbell.
 const GROUPS=[
@@ -105,32 +105,155 @@ function renderRanks(){
   box.append(c)}
  box.append(el("p","sub","Compared with people who log lifts on Strength Level, not everyone. Elite there is roughly the top 5%."))}
 
-let players=null,view={lift:"sm",a:"",b:""};
+// ---- encryption: AES-256-GCM. The key is built into the app, so there is nothing to type. ----
+// The source is public, so this keeps the data files unreadable on GitHub but is not secret from anyone who reads this file.
+const pass=()=>"bc94b06417407b06f37a3a020841bfb80cffd4388d8f75d9";
+const enc8=s=>new TextEncoder().encode(s);
+const u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64u=a=>{let t="";for(const b of a)t+=String.fromCharCode(b);return btoa(t)};
+let keyCache=null;
+async function key(){
+ const p=pass();if(!p)throw "No key.";
+ if(keyCache&&keyCache[0]==p)return keyCache[1];
+ const base=await crypto.subtle.importKey("raw",enc8(p),"PBKDF2",false,["deriveKey"]);
+ const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:enc8("saucebossjr/project-lab upper v1"),iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ keyCache=[p,k];return k}
+// the player id is bound in as associated data, so one player's file can't be swapped for another's
+async function seal(id,obj){
+ const iv=crypto.getRandomValues(new Uint8Array(12)),k=await key();
+ const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc8(id)},k,enc8(JSON.stringify(obj)));
+ return {v:1,i:b64u(iv),c:b64u(new Uint8Array(ct))}}
+async function unseal(id,f){
+ const k=await key();
+ const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(f.i),additionalData:enc8(id)},k,u8(f.c));
+ return JSON.parse(new TextDecoder().decode(pt))}
+
+let players=null,view={lift:"sm",a:"",b:""},sources={};
+// players/sources.json maps a player id to "owner/repo" holding <id>.json at its root, for people who can't write to this repo
+const REPO=r=>typeof r=="string"&&/^[\w.-]+\/[\w.-]+$/.test(r)?r:"";
 async function load(){
  const get=async f=>{const r=await fetch("players/"+f,{cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
+ const remote=async(repo,f)=>{const r=await fetch("https://api.github.com/repos/"+repo+"/contents/"+f,{headers:{Accept:"application/vnd.github.raw+json"},cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
  const ids=await get("index.json");
- const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>get(i+".json").then(p=>({id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{}})).catch(()=>null)));
+ sources=await get("sources.json").catch(()=>({}));
+ const fetchOne=async i=>{const s=REPO(sources[i]);const p=s?await remote(s,i+".json").catch(()=>null):null;return p||get(i+".json")};
+ const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fetchOne(i).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{},log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
  return all.filter(Boolean)}
+
+// ---- sync: write my own stats file straight to GitHub with a token kept on this phone ----
+const token=()=>{try{return localStorage.upperToken||""}catch(e){return ""}};
+const target=id=>{const s=REPO(sources[id]);return s?{repo:s,path:id+".json"}:{repo:"saucebossjr/project-lab",path:"widgets/upper/players/"+id+".json"}};
+const b64=s=>b64u(enc8(s));
+function myStats(){
+ const id=slug((S.me||{}).name||""),lifts=mine(),ranks={};
+ if(!id)throw "Pick who you are first.";
+ if(!Object.keys(lifts).length)throw "Finish a workout first.";
+ for(const g of GROUPS){const n=rankOf(g,lifts);if(n)ranks[g[0]]=n}
+ return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,ranks,log:(S.log||[]).slice(0,200)}}
+async function publish(again){
+ await key();
+ players=await load();
+ const sid=slug((S.me||{}).name||""),saved=players.find(p=>p.id==sid);
+ if(saved&&!saved.locked)mergeLog(saved.log); // never overwrite a longer saved history with a shorter one
+ const st=myStats(),t=target(st.id),url="https://api.github.com/repos/"+t.repo+"/contents/"+t.path;
+ const h={Authorization:"Bearer "+token(),Accept:"application/vnd.github+json"};
+ const cur=await fetch(url,{headers:h,cache:"no-cache"});
+ if(cur.status==401)throw "GitHub rejected the token. Make a new one.";
+ if(!cur.ok&&cur.status!=404)throw "GitHub said "+cur.status+".";
+ const old=cur.ok?await cur.json():null,sha=old&&old.sha,{id,...data}=st;
+ // never overwrite a file this passphrase can't open
+ if(old){try{const f=JSON.parse(new TextDecoder().decode(u8(old.content.replace(/\s/g,""))));if(f&&f.c)await unseal(id,f)}catch(e){throw "Your existing file can't be decrypted, so I won't overwrite it."}}
+ const file=await seal(id,data);
+ const r=await fetch(url,{method:"PUT",headers:{...h,"Content-Type":"application/json"},body:JSON.stringify({message:"Update "+id+" stats",content:b64(JSON.stringify(file)+"\n"),sha})});
+ if(r.status==409&&!again)return publish(1); // another sync landed first: reread and try once more
+ if(r.status==403||r.status==404)throw "No permission. The token needs to write to "+t.repo+".";
+ if(!r.ok)throw "GitHub said "+r.status+".";
+ players=await load()}
+function rebuildLast(){S.last={};for(const w of S.log)for(const id in w.sets)if(!S.last[id])S.last[id]=w.sets[id]}
+// merge a saved history into this phone's, skipping workouts I deleted on purpose
+const logKey=w=>w.date+"|"+w.day+"|"+JSON.stringify(w.sets);
+function mergeLog(list){
+ const ids=new Set(Object.values(DAYS).flat().map(x=>x[0])),num=v=>String(v==null?"":v).slice(0,8);
+ const have=new Set(S.log.map(logKey)),gone=new Set(S.gone||[]);let n=0;
+ for(const w of list||[]){
+  if(!w||!/^[ABC]$/.test(w.day)||!w.sets||typeof w.sets!="object")continue;
+  const sets={};for(const x in w.sets)if(ids.has(x)&&Array.isArray(w.sets[x]))sets[x]=w.sets[x].slice(0,12).map(s=>({w:num(s&&s.w),r:num(s&&s.r)}));
+  const c={date:String(w.date).slice(0,20),day:w.day,sets},k=logKey(c);if(+w.at>0)c.at=+w.at;
+  if(!have.has(k)&&!gone.has(k)){S.log.push(c);have.add(k);n++}}
+ if(n){rebuildLast();save()}
+ return n}
+// pull my saved history back from GitHub and merge it with what is on this phone
+async function restore(){
+ const id=slug((S.me||{}).name||"");if(!id)throw "Pick who you are first.";
+ await key();players=await load();
+ const me=players.find(p=>p.id==id);
+ if(!me||me.locked||!me.log.length)throw "Nothing saved on GitHub for you yet.";
+ const n=mergeLog(me.log);render();return n}
+function autoSync(){if(token())publish().then(()=>{if(!$("#v-board").hidden)renderBoard()}).catch(()=>{})}
 
 function shareCard(){
  S.me=S.me||{name:"",sex:"",bw:""};
- const c=card("Share my stats");c.append(el("p","cue","Copy, then paste to your Claude. Only your nickname, lifts and ranks are included. The site is public."));
+ const c=card("Share my stats");c.append(el("p","cue","The site is public, but stats are encrypted before they leave this phone. Never body weight."));
  c.append(el("p","last","Sharing as "+(S.me.name||"(pick who you are up top)")));
  const b=el("button","done-btn","Copy my stats"),note=el("p","cue"),out=el("textarea");out.hidden=true;out.rows=6;out.style.width="100%";
  b.style.marginTop="12px";
  b.onclick=async()=>{
-  const id=slug(S.me.name),lifts=mine(),ranks={};
-  if(!id){note.textContent="Pick who you are first.";return}
-  if(!Object.keys(lifts).length){note.textContent="Finish a workout first.";return}
-  for(const g of GROUPS){const n=rankOf(g,lifts);if(n)ranks[g[0]]=n}
-  const text="Update my stats on the gym leaderboard. Repo saucebossjr/project-lab, follow widgets/upper/players/README.md.\n"+JSON.stringify({id,name:S.me.name.trim(),updated:new Date().toLocaleDateString('en-CA'),lifts,ranks});
+  let text;
+  try{const st=myStats(),{id,...data}=st;text="Update my stats on the gym leaderboard. Repo saucebossjr/project-lab, follow widgets/upper/players/README.md.\n"+JSON.stringify({id,enc:await seal(id,data)})}catch(e){note.textContent=String(e);return}
   try{await navigator.clipboard.writeText(text);note.textContent="Copied. Paste it to your Claude."}
   catch(e){out.hidden=false;out.value=text;out.select();note.textContent="Select and copy the text below."}};
- c.append(b,note,out);return c}
+ const t=el("input");t.type="password";t.placeholder="GitHub token (stays on this phone)";t.value=token();t.autocomplete="off";
+ t.onchange=()=>{try{localStorage.upperToken=t.value.trim()}catch(e){}};
+ const sy=el("button","done-btn","Sync now");
+ sy.onclick=async()=>{t.onchange();sy.disabled=true;note.textContent="Syncing...";
+  try{if(!token())throw "Paste a GitHub token first, or use Copy my stats below.";await publish();note.textContent="Synced. You're on the board.";renderBoard()}
+  catch(e){note.textContent=String(e&&e.message||e);sy.disabled=false}};
+ const rs=el("button",null,"Restore my history from GitHub");rs.style.marginBottom="8px";
+ rs.onclick=async()=>{rs.disabled=true;note.textContent="Restoring...";
+  try{const n=await restore();note.textContent=n?"Restored "+n+" workout"+(n==1?"":"s")+".":"Already up to date."}
+  catch(e){note.textContent=String(e&&e.message||e)}rs.disabled=false};
+ const l=el("p","last","Sync after each workout happens on its own once a token is saved. It backs up your full history too.");
+ c.append(field("Sync with a token",t),sy,rs,l,el("p","cue","No token? Copy your stats and paste them to your Claude instead."),b,note,out);return c}
+
+// ---- PR alert and progress chart ----
+const exName=id=>LIFTS[id]||((Object.values(DAYS).flat().find(x=>x[0]==id)||[])[1])||id;
+function prCheck(sets){
+ const best=mine(),out=[];
+ for(const id in sets){const old=best[id]&&e1(best[id].best),now=e1(topSet(sets[id]));
+  if(old&&now>old+1e-9)out.push(exName(id)+" "+Math.round(now)+" lb est. max, up from "+Math.round(old))}
+ return out.length?"New PR"+(out.length>1?"s":"")+": "+out.join("; ")+".":""}
+const entryTime=w=>+w.at||Date.parse(w.date)||0;
+function seriesFor(lift){
+ const my=slug((S.me||{}).name||""),COL=["#0a84ff","#ff453a","#30d158","#bf5af2"];
+ const list=(players||[]).map(p=>({id:p.id,name:p.name,log:p.id==my?S.log:p.log}));
+ if(my&&!list.some(x=>x.id==my))list.push({id:my,name:S.me.name,log:S.log});
+ list.sort((a,b)=>(b.id==my)-(a.id==my)); // me first, so my line keeps the same color
+ return list.map((x,i)=>({name:x.name,color:COL[i%4],pts:(x.log||[]).map(w=>[entryTime(w),e1(topSet(w.sets&&w.sets[lift]))]).filter(p=>p[0]>0&&p[1]>0).sort((a,b)=>a[0]-b[0])}))}
+function progressCard(){
+ const lift=view.lift,c=card("Progress: "+LIFTS[lift]),ser=seriesFor(lift),all=ser.flatMap(s=>s.pts);
+ if(!all.length){c.append(el("p","cue","No logged sets for this lift yet."));return c}
+ const W=320,H=190,L=34,R=10,T=10,B=22,ts=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+ let t0=Math.min(...ts),t1=Math.max(...ts);if(t1-t0<864e5*2){t0-=864e5;t1+=864e5}
+ const lo=Math.floor(Math.min(...ys)*.95/5)*5,hi=Math.ceil(Math.max(...ys)*1.05/5)*5;
+ const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=y=>T+(1-(y-lo)/((hi-lo)||1))*(H-T-B),f=n=>n.toFixed(1);
+ let g="";
+ for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3,y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${f(y)}" y2="${f(y)}" stroke="#3a3a3c" stroke-width="1"/><text x="${L-4}" y="${f(y+4)}" text-anchor="end" font-size="10" fill="#98989f">${Math.round(v)}</text>`}
+ const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"});
+ g+=`<text x="${L}" y="${H-6}" font-size="10" fill="#98989f">${day(t0)}</text><text x="${W-R}" y="${H-6}" text-anchor="end" font-size="10" fill="#98989f">${day(t1)}</text>`;
+ for(const s of ser){if(!s.pts.length)continue;
+  g+=`<polyline fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" points="${s.pts.map(p=>f(X(p[0]))+","+f(Y(p[1]))).join(" ")}"/>`+s.pts.map(p=>`<circle cx="${f(X(p[0]))}" cy="${f(Y(p[1]))}" r="3" fill="${s.color}"/>`).join("")}
+ const pic=el("div");pic.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Estimated max over time, one line per person">${g}</svg>`;
+ c.append(pic);
+ const key=el("div"),top=ser.map(s=>s.pts.length?Math.max(...s.pts.map(p=>p[1])):0);
+ ser.forEach((s,i)=>{const ch=el("span","chip",s.name+": "+(top[i]?Math.round(top[i])+" lb":"no data"));ch.style.borderLeft="6px solid "+s.color;ch.style.marginRight="6px";key.append(ch)});
+ c.append(key);
+ if(ser.length>=2&&top[0]&&top[1]){const d=Math.round(Math.abs(top[0]-top[1]));c.append(el("p","last",d?(top[0]>top[1]?ser[0].name:ser[1].name)+" leads by "+d+" lb est. max":"Dead even"))}
+ return c}
 
 function renderBoard(){
  const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
  box.append(bodyMap(mine()));
+ if(players&&players.some(p=>p.locked)){const c=card("Locked");c.append(el("p","cue","Some files could not be decrypted."));box.append(c)}
  if(!players){box.append(el("p","sub","Loading..."),shareCard());return}
  if(!players.length){const c=card("No one yet");c.append(el("p","cue","Share your stats below to get on the board."));box.append(c,shareCard());return}
  const lift=view.lift,pounds=(p,k="best")=>e1(p.lifts[lift]&&p.lifts[lift][k]);
@@ -156,7 +279,7 @@ function renderBoard(){
   const h=el("div","vs");h.append(el("strong",null,score[0]),el("span","sub","lifts won"),el("strong",null,score[1]));duel.append(h,...rows);
   for(const p of [A,B]){const d=el("div");d.style.marginTop="10px";d.append(el("div",null,p.name));
    for(const g of GROUPS){const n=Math.min(5,Math.max(0,Math.floor(+p.ranks[g[0]])||0));d.append(chip(n,g[1]))}duel.append(d)}}
- box.append(duel,shareCard())}
+ box.append(duel,progressCard(),shareCard())}
 
 for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
  for(const x of document.querySelectorAll("#nav button")){x.classList.toggle("on",x==b);$("#v-"+x.dataset.v).hidden=x!=b}
