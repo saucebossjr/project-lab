@@ -1,7 +1,7 @@
 // network first, cached copy when the gym has no signal
 self.addEventListener("fetch",e=>{
   if(e.request.method!=="GET")return;
-  e.respondWith(fetch(e.request).then(r=>{
+  e.respondWith(fetch(e.request,{cache:"no-cache"}).then(r=>{
     if(r.ok){const copy=r.clone();caches.open("upper").then(c=>c.put(e.request,copy))}
     return r;
   }).catch(()=>caches.match(e.request)));
