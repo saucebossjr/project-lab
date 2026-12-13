@@ -160,7 +160,7 @@ async function unseal(id,f){
  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(f.i),additionalData:enc8(id)},k,u8(f.c));
  return JSON.parse(new TextDecoder().decode(pt))}
 
-let players=null,view={lift:"sm",a:"",b:""};
+let players=null,view={lift:"bp",auto:true,a:"",b:""};
 async function load(){
  const get=async f=>{const r=await fetch("players/"+f,{cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
  // GitHub's API read is fresh, while the published site can lag a minute or two behind a sync
@@ -301,12 +301,14 @@ function progressCard(){
 
 function renderBoard(){
  const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
+ // open on the lift the most people have logged, until someone picks one
+ if(view.auto){const n=id=>seriesFor(id).filter(s=>s.pts.length).length;let best="bp";for(const id of Object.keys(LIFTS))if(n(id)>n(best))best=id;view.lift=best}
  box.append(bodyMap(mine()));
  if(players&&players.some(p=>p.locked)){const c=card("Locked");c.append(el("p","cue","Some files could not be decrypted."));box.append(c)}
  if(!players){box.append(el("p","sub","Loading..."));return}
  if(!players.length){const c=card("No one yet");c.append(el("p","cue","Open Settings, the gear at the top right, to sync your stats."));box.append(c);return}
  const lift=view.lift,pounds=(p,k="best")=>e1(p.lifts[lift]&&p.lifts[lift][k]);
- box.append(field("Lift",pick(Object.entries(LIFTS),lift,v=>{view.lift=v;renderBoard()})));
+ box.append(field("Lift",pick(Object.entries(LIFTS),lift,v=>{view.lift=v;view.auto=false;renderBoard()})));
  const table=(title,score,fmt)=>{const c=card(title),rows=players.map(p=>[p,score(p)]).filter(r=>r[1]!=null).sort((x,y)=>y[1]-x[1]);
   if(!rows.length)c.append(el("p","cue","No numbers for this lift yet."));
   rows.forEach(([p,v],i)=>{const l=el("div","line");l.append(el("span",null,(i+1)+". "+p.name),el("strong",null,fmt(v)));c.append(l)});box.append(c)};
