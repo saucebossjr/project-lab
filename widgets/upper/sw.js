@@ -6,4 +6,4 @@ self.addEventListener("fetch",e=>{
     return r;
   }).catch(()=>caches.match(e.request)));
 });
-self.addEventListener("install",e=>e.waitUntil(caches.open("upper").then(c=>c.addAll(["./","icon.png","board.js","plans.js"]))));
+self.addEventListener("install",e=>e.waitUntil(caches.open("upper").then(c=>c.addAll(["./","icon.png","board.js","plans.js","ranks.js"]))));

@@ -129,6 +129,20 @@ label input[type=checkbox]:checked{border-color:var(--tint)}
 #welcome #wskip{display:block;width:100%;margin-top:18px;background:none;color:var(--dim)}
 #today{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0}
 #todayname{font:26px/1.1 var(--disp);letter-spacing:.02em}
+.rchip{display:inline-flex;align-items:center;gap:6px;padding:2px 12px 2px 4px;border-radius:20px;background:var(--fill);font-weight:600;font-size:14px;white-space:nowrap}
+.rchip svg{flex:none}
+.rankhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rankhead select{width:auto;min-height:38px;padding:4px 32px 4px 12px;margin:0;font-size:15px}
+svg.body{max-width:500px}
+#rankup{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,8,10,.88)}
+#rankup .ru-card{width:100%;max-width:380px;text-align:center;padding:26px 18px 20px;border-radius:18px;background:radial-gradient(circle at 50% 22%,color-mix(in srgb,var(--glow,#5b9dff) 38%,transparent),transparent 62%),var(--card);border:1px solid color-mix(in srgb,var(--glow,#5b9dff) 55%,transparent)}
+#ru-icon{display:flex;justify-content:center;animation:ru-pop .55s cubic-bezier(.2,1.4,.4,1) both}
+#ru-title{font-size:32px;margin-top:6px}
+#ru-list{margin:14px 0 6px;text-align:left}
+#ru-list .ru-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border-top:.5px solid var(--sep);font-size:15px}
+#ru-list .ru-row>span{display:inline-flex;align-items:center;gap:4px}
+@keyframes ru-pop{from{transform:scale(.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#ru-icon{animation:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -161,8 +175,16 @@ label input[type=checkbox]:checked{border-color:var(--tint)}
 <p class="sub" id="plandesc"></p>
 <button id="wskip">Skip and open the app</button>
 </div></div>
+<div id="rankup" hidden><div class="ru-card">
+<div id="ru-icon"></div>
+<h1 id="ru-title"></h1>
+<p class="sub" id="ru-sub"></p>
+<div id="ru-list"></div>
+<button class="done-btn" id="ru-ok">Nice</button>
+</div></div>
 <div id="rest" hidden><span></span><button>Skip</button></div>
 <script src="plans.js"></script>
+<script src="ranks.js"></script>
 <script>
 const planOf=p=>PLANS[p]||PLANS.upper;
 const exs=(p,d)=>((planOf(p).days[d])||{ex:[]}).ex;
@@ -175,7 +197,7 @@ function nudge(id,range,prev){
  const reps=prev.filter(s=>parseFloat(s.w)==top).map(s=>parseInt(s.r)||0);
  if(reps.every(r=>r>=hi)){const w=top+(STEP[id]||5);return {add:1,w:String(w),r:String(lo),text:"add weight, "+w+" lb x "+lo+" or more"}}
  const r=Math.min(hi,Math.min(...reps)+1);return {add:0,w:String(top),r:String(r),text:"stay at "+top+" lb and get "+r+" reps on each set"}}
-const WARM_UP=["Arm circles, seated, 30 sec each way","Shoulder blade squeezes, 15 reps","Very light first exercise, 15 reps","Medium first exercise, 8 reps"];
+const WARM_UP=["ABC shoulder work"];
 const WARM_LOW=["Empty bar squats, 10 reps","Add a little weight, 5 reps","Add more, 3 reps","Then your first work set"];
 const LOWER=new Set(["sq","ssq","gsq","lp","rdl","dl","lc","llc","le","cr","ht"]);
 // the stripe: push coral, pull blue, legs green, arms amber, core gray
@@ -284,13 +306,15 @@ $("#finish").onclick=()=>{
  const sets={};for(const [id] of exs(S.plan,S.day)){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
  sheet("Save this workout?","Save Workout",()=>{
- const pr=typeof prCheck=="function"?prCheck(sets):"";
+ const pr=typeof prCheck=="function"?prCheck(sets):"",rbefore=typeof rankMap=="function"?rankMap():{};
  const entry={date:new Date().toLocaleDateString(),at:Date.now(),plan:S.plan,day:S.day,sets},old=S.editing!=null?S.log[S.editing]:null;
  if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null}
  else{S.log.unshift(entry);Object.assign(S.last,sets)}
  for(const [id] of exs(entry.plan,entry.day)){delete S.draft[id];if(S.extra)delete S.extra[id]}
  if(!old){const ks=Object.keys(planOf(S.plan).days);S.day=ks[(ks.indexOf(S.day)+1)%ks.length]}S.warm=old?S.warm:[];S.step=0;end=0;letSleep();save();
- document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();if(pr)sheet(pr)})};
+ document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();
+ const ups=typeof rankUps=="function"?rankUps(rbefore,rankMap()):[];
+ if(ups.length)showRankUp(ups,pr);else if(pr)sheet(pr)})};
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
  if(ok){const b=el("button",null,ok);b.onclick=()=>{o.remove();run()};box.append(b)}

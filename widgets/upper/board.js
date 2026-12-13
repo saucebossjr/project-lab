@@ -14,7 +14,6 @@ const GROUPS=[
 ["quads","Quads",[["sq","Barbell squat",{m:[.75,1.25,1.75,2.25,2.75],f:[.5,.75,1.25,1.75,2.25]}],["lp","Leg press",{m:[1.25,2,2.75,4,5.25],f:[.75,1.5,2.25,3.25,4.5]},true]]],
 ["hams","Hamstrings + glutes",[["dl","Deadlift",{m:[1,1.5,2,2.5,3.25],f:[.75,1,1.5,2,2.5]}],["rdl","Romanian deadlift",{m:[.75,1,1.5,2,2.75],f:[.5,.75,1,1.5,2]}],["ht","Hip thrust",{m:[.5,1.25,1.75,2.75,3.75],f:[.5,1,1.75,2.5,3.25]}],["llc","Lying leg curl",{m:[.25,.5,.75,1.25,1.5],f:[.25,.4,.6,.85,1.1]}]]],
 ["calves","Calves",[],"Calf raises are tracked but not ranked yet. The source only has bodyweight rep standards."]];
-const TIERS=["No data","Beginner","Novice","Intermediate","Advanced","Elite"];
 const SHARED=[...new Set([...Object.keys(LIFTS),...GROUPS.flatMap(g=>g[2].map(l=>l[0]))])];
 
 // Epley estimate, reps capped at 12
@@ -34,17 +33,33 @@ function mine(){
 function bestOf(g,lifts){
  const me=S.me||{},bw=+me.bw,ok=bw>0&&me.sex;let best={n:0,l:null,max:0};
  for(const l of g[2]){const max=e1(lifts[l[0]]&&lifts[l[0]].best);if(!max)continue;
-  const n=ok?Math.max(1,l[2][me.sex].filter(x=>max>=x*bw-1e-9).length):0;
+  const n=ok?rkFromRatio(max/bw,l[2][me.sex]):0;
   if(!best.l||n>best.n||(n==best.n&&max>best.max))best={n,l,max}}
  return best}
 function rankOf(g,lifts){return bestOf(g,lifts).n}
-const chip=(n,label)=>el("span","chip r"+n,label+": "+TIERS[n]);
+function rankMap(lifts){const out={};lifts=lifts||mine();for(const g of GROUPS){const n=rankOf(g,lifts);if(n)out[g[0]]=n}return out}
+// groups whose rank went up between two rank maps (a first rank counts as a placement)
+function rankUps(before,after){const out=[];for(const g of GROUPS){const a=before[g[0]]||0,b=after[g[0]]||0;if(b>a)out.push({k:g[0],label:g[1],from:a,to:b,tierUp:a>0&&rkTier(b)>rkTier(a)})}return out}
+function showRankUp(ups,pr){
+ ups.sort((a,b)=>(b.tierUp-a.tierUp)||(b.to-a.to));const top=ups[0];
+ $("#rankup").style.setProperty("--glow",RCOL[rkTier(top.to)]);
+ $("#ru-icon").innerHTML=rkIcon(top.to,132);
+ $("#ru-title").textContent=top.from==0?"Placed in "+rkName(top.to):top.tierUp?"Promoted to "+rkName(top.to):"Rank up";
+ $("#ru-sub").textContent=top.label+(top.from==0?"":", "+rkName(top.from)+" to "+rkName(top.to));
+ const list=$("#ru-list");list.textContent="";
+ for(const u of ups){const r=el("div","ru-row"),l=el("span",null,u.label),m=el("span");
+  m.innerHTML=(u.from?rkIcon(u.from,26)+'<span style="color:var(--dim);font-size:13px">to</span>':"")+rkIcon(u.to,30);
+  const nm=el("span",null,rkName(u.to));nm.style.cssText="font-weight:600;margin-left:6px";m.append(nm);r.append(l,m);list.append(r)}
+ if(pr)list.append(el("p","last",pr));
+ $("#ru-ok").onclick=()=>{$("#rankup").hidden=true};
+ $("#rankup").hidden=false}
+// a rank badge: the emblem and the rank name
+const rankChip=(v,label)=>{const s=el("span","rchip");s.innerHTML=rkIcon(v,28);const t=el("span");t.textContent=(label?label+": ":"")+rkName(v);s.append(t);return s};
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 function field(label,input){const l=el("label","field",label);l.style.display="block";l.append(input);return l}
 function pick(options,value,on){const s=el("select");for(const [v,t] of options){const o=el("option",null,t);o.value=v;s.append(o)}s.value=value;s.onchange=()=>on(s.value);return s}
 function card(title){const c=el("div","card");if(title)c.append(el("h2",null,title));return c}
 
-const COLORS=["#2a2f38","#8b95a3","#37c887","#5b9dff","#b184ff","#f5b84a"]; // no data, then gray, green, blue, purple, amber
 function profileFields(done){
  const num=(key,label)=>{const i=el("input");i.inputMode="decimal";i.value=S.me[key]||"";i.onchange=()=>{S.me[key]=i.value;save();done()};return field(label,i)};
  const h=el("div","row");h.append(num("ft","Height (ft)"),num("in","Height (in)"));
@@ -79,35 +94,20 @@ function showWho(){
  box.append(field("New name",name),add);
  if(S.me&&S.me.name){const c=el("button",null,"Cancel");c.onclick=()=>o.remove();box.append(c)}}
 
-// front and back figure, colored by rank
-function bodyMap(lifts){
- const n={};for(const g of GROUPS)n[g[0]]=rankOf(g,lifts);
- // shapes are drawn for one half of the body and mirrored
- const half=(x,d,fill)=>[1,-1].map(m=>`<path transform="translate(${x} 0) scale(${m} 1)" d="${d}" ${fill}/>`).join("");
- const base=x=>`<g fill="#232830"><circle cx="${x}" cy="23" r="15"/><rect x="${x-7}" y="34" width="14" height="18"/>`+
-  half(x,"M0 48H10C18 54 30 54 40 60C50 64 54 74 53 86L34 90C33 110 27 122 27 136C28 148 31 158 32 170L0 176Z","")+
-  half(x,"M40 62C54 66 58 84 60 104C62 118 66 126 68 140C72 154 74 170 76 184C78 195 71 199 67 193C62 178 56 160 52 146C47 134 43 122 41 110C37 96 33 86 34 74Z","")+
-  half(x,"M2 170L32 166C36 190 34 214 28 232C31 250 27 266 23 288H12C12 266 7 250 9 232C5 214 2 192 2 170Z","")+"</g>";
- const part=(k,x,d)=>half(x,d,`fill="${COLORS[n[k]]}" stroke="#0e1013" stroke-width="2"`);
- const num=(k,x,y)=>`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${n[k]?"#0e1013":"#c5ccd6"}">${n[k]||"–"}</text>`;
- const front=80,back=240,delt="M32 59C47 57 57 68 56 87C49 87 40 80 34 72Z";
- const svg=base(front)+base(back)+
-  part("chest",front,"M1 61C13 58 28 59 35 70C39 82 35 93 24 96C13 98 4 95 1 91Z")+part("shoulders",front,delt)+
-  part("biceps",front,"M40 82C51 83 57 94 59 108C60 119 56 125 51 124C44 116 38 99 40 82Z")+
-  part("back",back,"M0 46L10 51C18 57 27 57 33 63C37 76 34 89 30 101C24 115 13 128 0 135Z")+part("shoulders",back,delt)+
-  part("triceps",back,"M39 80C52 83 58 96 60 112C61 123 57 129 52 127C45 117 37 99 39 80Z")+
-  [-1,1].map(m=>num("chest",front+m*18,77)+num("shoulders",front+m*45,71)+num("biceps",front+m*50,104)+num("shoulders",back+m*45,71)+num("triceps",back+m*50,105)).join("")+
-  part("quads",front,"M4 174L31 170C34 190 33 212 27 229C20 231 13 231 9 229C5 212 4 192 4 174Z")+part("calves",front,"M10 236C16 238 23 238 28 236C29 250 27 266 23 283H13C12 266 10 252 10 236Z")+
-  part("hams",back,"M4 174L31 170C34 190 33 212 27 229C20 231 13 231 9 229C5 212 4 192 4 174Z")+part("calves",back,"M10 236C16 238 23 238 28 236C29 250 27 266 23 283H13C12 266 10 252 10 236Z")+
-  [-1,1].map(m=>num("quads",front+m*17,205)+num("calves",front+m*17,262)+num("hams",back+m*17,205)+num("calves",back+m*17,262)).join("")+
-  num("back",back,88)+
-  [["Front",front],["Back",back]].map(([t,x])=>`<text x="${x}" y="306" text-anchor="middle" font-size="12" fill="#98989f">${t}</text>`).join("");
- const c=card("Your strength ranks"),pic=el("div");
- pic.innerHTML=`<svg class="body" viewBox="0 0 320 312" role="img" aria-label="Body diagram of your ranks, listed below">${svg}</svg>`;
- c.append(pic);
- for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]),el("span","chip r"+n[g[0]],n[g[0]]?n[g[0]]+" of 5: "+TIERS[n[g[0]]]:"No rank yet"));c.append(l)}
- const key=el("div");key.style.marginTop="8px";for(let i=1;i<6;i++)key.append(el("span","chip r"+i,i+" "+TIERS[i]));c.append(key);
- if(!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=openSettings;c.append(b)}
+// the strength ranks card: the flexing figure colored by rank, whose it is, and the rank of each muscle group
+function rankCard(rk,opts,who,mine0){
+ const c=el("div","card"),h=el("div","rankhead");h.append(el("h2",null,"Strength ranks"));
+ if(opts.length>1){const sel=pick(opts,who,v=>{view.rank=v;renderBoard()});sel.setAttribute("aria-label","Whose ranks");h.append(sel)}
+ c.append(h);
+ const pic=el("div");pic.innerHTML=bodyFigure(rk);c.append(pic);
+ const any=Object.keys(rk).length;
+ if(!any)c.append(el("p","cue",mine0?"No ranks yet. Add your weight in Settings, then finish a workout.":"No ranks synced for this person yet."));
+ for(const g of GROUPS){const l=el("div","line");l.append(el("span",null,g[1]));
+  if(rk[g[0]])l.append(rankChip(rk[g[0]]));else l.append(el("span","chip r0","No rank yet"));c.append(l)}
+ const key=el("div");key.style.cssText="display:flex;gap:2px;justify-content:space-between;margin-top:10px";
+ for(let t=0;t<8;t++){const d=el("div");d.style.textAlign="center";d.innerHTML=rkIcon(t*5+3,36);d.title=RT[t];key.append(d)}
+ c.append(key,el("p","cue","Bronze up to Champion. Each tier has divisions 5 up to 1."));
+ if(mine0&&!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=openSettings;c.append(b)}
  return c}
 
 // get the newest version: drop the saved copies, re-fetch the files fresh, then reload
@@ -115,7 +115,7 @@ async function updateApp(){
  try{
   if("serviceWorker" in navigator)for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();
   if(window.caches)for(const k of await caches.keys())await caches.delete(k);
-  await Promise.all(["./","index.html","board.js","plans.js","sw.js"].map(u=>fetch(u,{cache:"reload"}).catch(()=>null)));
+  await Promise.all(["./","index.html","board.js","plans.js","ranks.js","sw.js"].map(u=>fetch(u,{cache:"reload"}).catch(()=>null)));
  }catch(e){}
  location.reload()}
 // the copy this phone loaded is older than the one on the server
@@ -145,13 +145,13 @@ function renderRanks(){
  const lifts=mine();
  for(const g of GROUPS){
   const b=bestOf(g,lifts),n=b.n,c=card(g[1]);
-  c.append(chip(n,n?"Rank "+n:"Rank"));
+  c.append(rankChip(n));
   if(b.l)c.append(el("p","cue",b.l[1]+(b.l[3]?" (rough: machines differ)":"")+", est. max "+Math.round(b.max)+" lb"));
   else c.append(el("p","cue",g[2].length?"Counts: "+g[2].map(l=>l[1]).join(", ")+". Finish a workout with one of these.":(g[3]||"")));
-  if(b.l&&n&&n<5)c.append(el("p","last",TIERS[n+1]+" at about "+Math.ceil(b.l[2][S.me.sex][n]*S.me.bw)+" lb"));
+  if(b.l&&n&&n<36){const need=rkNextRatio(n,b.l[2][S.me.sex]);if(need)c.append(el("p","last",rkName(n+1)+" at about "+Math.ceil(need*S.me.bw)+" lb"))}
   if(b.l&&g[2].length>1)c.append(el("p","cue","Also counts: "+g[2].filter(l=>l!=b.l).map(l=>l[1]).join(", ")));
   box.append(c)}
- box.append(el("p","sub","Compared with people who log lifts on Strength Level, not everyone. Elite there is roughly the top 5%."))}
+ box.append(el("p","sub","Tiers start at the Strength Level standards: Bronze at Beginner up to Diamond at Elite, then Master, Grandmaster and Champion for lifting beyond it."))}
 
 // ---- encryption: AES-256-GCM. The key is built into the app, so there is nothing to type. ----
 // The source is public, so this keeps the data files unreadable on GitHub but is not secret from anyone who reads this file.
@@ -176,13 +176,13 @@ async function unseal(id,f){
  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(f.i),additionalData:enc8(id)},k,u8(f.c));
  return JSON.parse(new TextDecoder().decode(pt))}
 
-let players=null,view={lift:"bp",auto:true,a:"",b:""};
+let players=null,view={lift:"bp",auto:true,rank:"",a:"",b:""};
 async function load(){
  const get=async f=>{const r=await fetch("players/"+f,{cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
  // GitHub's API read is fresh, while the published site can lag a minute or two behind a sync
  const fresh=async f=>{const r=await fetch("https://api.github.com/repos/saucebossjr/project-lab/contents/widgets/upper/players/"+f,{headers:{Accept:"application/vnd.github.raw+json"},cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
  const ids=await get("index.json");
- const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fresh(i+".json").catch(()=>get(i+".json")).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},ranks:p.ranks||{},log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
+ const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fresh(i+".json").catch(()=>get(i+".json")).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},rk:p.rk&&typeof p.rk=="object"?p.rk:{},log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
  return all.filter(Boolean)}
 
 // ---- sync: write my own stats file straight to GitHub with a token kept on this phone ----
@@ -191,11 +191,10 @@ const token=()=>{try{return localStorage.upperToken||""}catch(e){return ""}};
 const target=id=>({repo:"saucebossjr/project-lab",path:"widgets/upper/players/"+id+".json"});
 const b64=s=>b64u(enc8(s));
 function myStats(){
- const id=slug((S.me||{}).name||""),lifts=mine(),ranks={};
+ const id=slug((S.me||{}).name||""),lifts=mine();
  if(!id)throw "Pick who you are first.";
  if(!Object.keys(lifts).length)throw "Finish a workout first.";
- for(const g of GROUPS){const n=rankOf(g,lifts);if(n)ranks[g[0]]=n}
- return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,ranks,log:(S.log||[]).slice(0,200)}}
+ return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,rk:rankMap(lifts),log:(S.log||[]).slice(0,200)}}
 async function publish(again){
  await key();
  players=await load();
@@ -319,7 +318,11 @@ function renderBoard(){
  const box=$("#v-board");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
  // open on the lift the most people have logged, until someone picks one
  if(view.auto){const n=id=>seriesFor(id).filter(s=>s.pts.length).length;let best="bp";for(const id of Object.keys(LIFTS))if(n(id)>n(best))best=id;view.lift=best}
- box.append(bodyMap(mine()));
+ {const my=slug((S.me||{}).name||""),opts=(players||[]).map(p=>[p.id,p.name]);
+  if(my&&!opts.some(o=>o[0]==my))opts.unshift([my,S.me.name]);
+  const who=view.rank&&opts.some(o=>o[0]==view.rank)?view.rank:my;
+  const rk=who==my?rankMap(mine()):(((players||[]).find(p=>p.id==who)||{}).rk||{});
+  box.append(rankCard(rk,opts,who,who==my))}
  if(players&&players.some(p=>p.locked)){const c=card("Locked");c.append(el("p","cue","Some files could not be decrypted."));box.append(c)}
  if(!players){box.append(el("p","sub","Loading..."));return}
  if(!players.length){const c=card("No one yet");c.append(el("p","cue","Open Settings, the gear at the top right, to sync your stats."));box.append(c);return}
@@ -345,7 +348,7 @@ function renderBoard(){
    r.append(el("span",x>y&&y?"win":null,x?Math.round(x):"-"),el("span","sub",label),el("span",y>x&&x?"win":null,y?Math.round(y):"-"));rows.push(r)}
   const h=el("div","vs");h.append(el("strong",null,score[0]),el("span","sub","lifts won"),el("strong",null,score[1]));duel.append(h,...rows);
   for(const p of [A,B]){const d=el("div");d.style.marginTop="10px";d.append(el("div",null,p.name));
-   for(const g of GROUPS){const n=Math.min(5,Math.max(0,Math.floor(+p.ranks[g[0]])||0));d.append(chip(n,g[1]))}duel.append(d)}}
+   for(const g of GROUPS){const v=Math.min(36,Math.max(0,Math.floor(+(p.rk||{})[g[0]])||0));if(v)d.append(rankChip(v,g[1]))}duel.append(d)}}
  box.append(duel,progressCard())}
 
 for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
