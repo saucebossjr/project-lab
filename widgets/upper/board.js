@@ -110,6 +110,20 @@ function bodyMap(lifts){
  if(!(+S.me.bw>0&&S.me.sex)){const b=el("button","done-btn","Add my weight to get ranked");b.style.marginTop="10px";b.onclick=openSettings;c.append(b)}
  return c}
 
+// get the newest version: drop the saved copies, re-fetch the files fresh, then reload
+async function updateApp(){
+ try{
+  if("serviceWorker" in navigator)for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();
+  if(window.caches)for(const k of await caches.keys())await caches.delete(k);
+  await Promise.all(["./","index.html","board.js","plans.js","sw.js"].map(u=>fetch(u,{cache:"reload"}).catch(()=>null)));
+ }catch(e){}
+ location.reload()}
+// the copy this phone loaded is older than the one on the server
+async function checkForUpdate(){
+ try{const a=await fetch("board.js"),b=await fetch("board.js",{cache:"no-cache"});
+  const va=a.headers.get("etag")||a.headers.get("last-modified"),vb=b.headers.get("etag")||b.headers.get("last-modified");
+  if(va&&vb&&va!==vb)$("#updatehint").hidden=false}catch(e){}}
+
 // settings: who you are, height and weight, and sync
 function openSettings(){
  for(const x of document.querySelectorAll("#nav button")){x.classList.remove("on");$("#v-"+x.dataset.v).hidden=true}
@@ -121,7 +135,9 @@ function renderSettings(){
  who.append(el("p","cue","Height and weight stay on this phone."),...profileFields(renderSettings));
  const wk=card("Workout screen"),lb=el("label"),cb=el("input");cb.type="checkbox";cb.checked=S.one!==false;
  cb.onchange=()=>{S.one=cb.checked;S.step=0;save();render()};lb.append(cb,"Show one exercise at a time");wk.append(lb);
- box.append(who,wk,shareCard())}
+ const app=card("App");app.append(el("p","cue","A Home Screen app can't be pulled down to refresh. Tap this to load the newest version right away."));
+ const ub=el("button","done-btn","Update app");ub.onclick=()=>{ub.textContent="Updating...";updateApp()};app.append(ub);
+ box.append(who,wk,app,shareCard())}
 
 function renderRanks(){
  const box=$("#v-ranks");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
@@ -355,8 +371,8 @@ function closeWelcome(){$("#welcome").hidden=true}
 function openWelcome(){renderWelcome();$("#welcome").hidden=false;scrollTo(0,0)}
 // pull my saved history on launch (reads only, writes nothing)
 function startupSync(){if(!token())return;restore().then(()=>{syncNote="Synced with GitHub.";renderWelcome()}).catch(e=>{const m=String(e&&e.message||e);syncNote=/Nothing saved/.test(m)?"Sync is on. Nothing saved yet.":"Couldn't reach GitHub. Your workouts are safe on this phone.";renderWelcome()})}
-$("#wresume").onclick=closeWelcome;$("#wskip").onclick=closeWelcome;$("#change").onclick=openWelcome;
+$("#updatehint").onclick=updateApp;$("#wresume").onclick=closeWelcome;$("#wskip").onclick=closeWelcome;$("#change").onclick=openWelcome;
 refresh();
-openWelcome();startupSync();
+openWelcome();startupSync();checkForUpdate();
 if(!(S.me&&S.me.name))showWho();
 load().then(p=>{players=p;refresh()}).catch(()=>{});
