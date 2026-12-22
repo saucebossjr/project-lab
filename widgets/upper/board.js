@@ -29,6 +29,11 @@ function mine(){
   const p=pub&&pub.lifts[id];
   if(p&&e1(p.best))out[id]={best:topSet([p.best,out[id]&&out[id].best].filter(Boolean)),start:p.start||(out[id]&&out[id].start)||p.best}}
  return out}
+// One score that is fair across body weights: the average rank value over the muscle groups someone is ranked in.
+// It only uses rank values (already shared), never body weight or raw ratios, so nobody can work out anyone's weight from it.
+function overallScore(rk){
+ rk=rk||{};const v=GROUPS.map(g=>Math.min(36,Math.max(0,Math.floor(+rk[g[0]])||0))).filter(x=>x>0);
+ return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 // the lift in this group that gives the best tier (ties go to the heavier lift)
 function bestOf(g,lifts){
  const me=S.me||{},bw=+me.bw,ok=bw>0&&me.sex;let best={n:0,l:null,max:0};
@@ -75,7 +80,7 @@ function choose(name){
  document.querySelectorAll("#warm input").forEach((c,i)=>c.checked=!!S.warm[i]);render()}
 function refresh(){
  const h=$("#synchint");
- if(h){const has=!!token();h.hidden=has&&!syncErr;h.textContent=has?"Your last sync failed: "+syncErr+" Tap to open Sync and try again.":"Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub."}
+ if(h){const has=!!token();h.hidden=has&&!syncErr&&!S.dirty;h.textContent=has?(syncErr?"Not synced yet: "+syncErr+" Tap to open Sync and try again.":"Syncing your latest workout. It is saved on this phone either way."):"Sync isn't set up on this phone yet. Tap here to set it up so your stats and history save to GitHub."}
  $("#me").textContent=(S.me&&S.me.name)||"Who are you?";
  if(!$("#v-board").hidden)renderBoard();
  if(!$("#welcome").hidden)renderWelcome();
@@ -194,7 +199,7 @@ function myStats(){
  const id=slug((S.me||{}).name||""),lifts=mine();
  if(!id)throw "Pick who you are first.";
  if(!Object.keys(lifts).length)throw "Finish a workout first.";
- return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,rk:rankMap(lifts),log:(S.log||[]).slice(0,200)}}
+ return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,rk:rankMap(lifts),log:(S.log||[]).slice(0,200).map(({at,...w})=>w)}} // the exact workout time (at) stays on this phone, only the date is shared
 async function publish(again){
  await key();
  players=await load();
@@ -237,7 +242,24 @@ async function restore(){
  if(!me||me.locked||!me.log.length)throw "Nothing saved on GitHub for you yet.";
  const n=mergeLog(me.log);render();return n}
 let syncErr="";
-function autoSync(){if(token())publish().then(()=>{syncErr="";refresh();if(!$("#v-board").hidden)renderBoard()}).catch(e=>{const m=String(e&&e.message||e);if(!/^Finish a workout/.test(m)){syncErr=m;refresh()}})}
+// S.dirty remembers that this phone has changes GitHub hasn't seen. It survives closing the app, and a sync is retried
+// when the phone is back online, when the app comes to the front, and at launch.
+let syncing=false,syncAgain=false;
+function autoSync(){
+ if(!token())return;
+ if(!S.dirty){S.dirty=Date.now();save()}
+ runSync()}
+function runSync(){
+ if(syncing){syncAgain=true;return}
+ syncing=true;
+ publish().then(()=>{syncErr="";S.dirty=0;save()}).catch(e=>{
+  let m=String(e&&e.message||e);
+  if(/^Finish a workout/.test(m)){S.dirty=0;save();return}
+  if((e&&e.name=="TypeError")||navigator.onLine===false)m="No signal. Your workout is saved here and will upload when you're back online.";
+  syncErr=m
+ }).finally(()=>{syncing=false;refresh();if(!$("#v-board").hidden)renderBoard();if(syncAgain){syncAgain=false;runSync()}})}
+window.addEventListener("online",()=>{if(S.dirty)autoSync()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.dirty)autoSync()});
 
 // step-by-step token setup, with GitHub pages that fill in what they can
 function syncGuide(){
@@ -331,7 +353,10 @@ function renderBoard(){
  const table=(title,score,fmt)=>{const c=card(title),rows=players.map(p=>[p,score(p)]).filter(r=>r[1]!=null).sort((x,y)=>y[1]-x[1]);
   if(!rows.length)c.append(el("p","cue","No numbers for this lift yet."));
   rows.forEach(([p,v],i)=>{const l=el("div","line");l.append(el("span",null,(i+1)+". "+p.name),el("strong",null,fmt(v)));c.append(l)});box.append(c)};
- table("Heaviest (est. max)",p=>pounds(p)||null,v=>Math.round(v)+" lb");
+ {const me0=slug((S.me||{}).name||"");
+  table("Overall rank (fair across body weights)",p=>overallScore(p.id==me0?rankMap(mine()):p.rk),v=>rkName(Math.round(v))+" ("+v.toFixed(1)+")");
+  box.append(el("p","sub","Average rank across every muscle group you are ranked in. Heavier lifters get no head start, because ranks compare each lift to your own body weight."))}
+ table("Heaviest (raw pounds, not adjusted for body weight)",p=>pounds(p)||null,v=>Math.round(v)+" lb");
  table("Most improved",p=>pounds(p)&&pounds(p,"start")?(pounds(p)/pounds(p,"start")-1)*100:null,v=>(v>=0?"+":"")+v.toFixed(1)+"%");
 
  const duel=card("1v1");
@@ -366,14 +391,14 @@ const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?
 function renderWelcome(){
  const name=(S.me||{}).name,t=token();let at=0;try{at=+localStorage.upperSynced||0}catch(e){}
  $("#wtitle").textContent=name?"Welcome back, "+name:"Welcome";
- $("#wsync").textContent=!t?"Sync is off. Open Settings, the gear at the top right, to turn it on.":syncErr?"Your last sync failed. Open Settings to try again.":syncNote||("Synced"+(at?", last "+ago(at):"")+".");
+ $("#wsync").textContent=!t?"Sync is off. Open Settings, the gear at the top right, to turn it on.":syncErr?"Your last sync failed. Open Settings to try again.":S.dirty?"Not synced yet. Your workouts are safe on this phone and will upload when you have signal.":syncNote||("Synced"+(at?", last "+ago(at):"")+".");
  const drafting=S.editing!=null||Object.values(S.draft||{}).some(a=>(a||[]).some(x=>x.ok));
  $("#wresume").hidden=!drafting;$("#wresume").textContent=S.editing!=null?"Keep editing your workout":"Continue your workout";
  $("#wask").textContent=drafting?"Or start something else":"What are you training today?"}
 function closeWelcome(){$("#welcome").hidden=true}
 function openWelcome(){renderWelcome();$("#welcome").hidden=false;scrollTo(0,0)}
 // pull my saved history on launch (reads only, writes nothing)
-function startupSync(){if(!token())return;restore().then(()=>{syncNote="Synced with GitHub.";renderWelcome()}).catch(e=>{const m=String(e&&e.message||e);syncNote=/Nothing saved/.test(m)?"Sync is on. Nothing saved yet.":"Couldn't reach GitHub. Your workouts are safe on this phone.";renderWelcome()})}
+function startupSync(){if(!token())return;if(S.dirty)setTimeout(autoSync,0);restore().then(()=>{syncNote="Synced with GitHub.";renderWelcome()}).catch(e=>{const m=String(e&&e.message||e);syncNote=/Nothing saved/.test(m)?"Sync is on. Nothing saved yet.":"Couldn't reach GitHub. Your workouts are safe on this phone.";renderWelcome()})}
 $("#updatehint").onclick=updateApp;$("#wresume").onclick=closeWelcome;$("#wskip").onclick=closeWelcome;$("#change").onclick=openWelcome;
 refresh();
 openWelcome();startupSync();checkForUpdate();

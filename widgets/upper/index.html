@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#0e1013">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Gym Log</title>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--sep:rgba(84,84,88,.55);--dim:#98989f;--tint:#bf5af2;--green:#30d158}
@@ -217,7 +218,8 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Object.va
 const $=s=>document.querySelector(s), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let S={one:true,step:0,plan:"upper",day:"A",draft:{},last:{},log:[],warm:[]};
 try{Object.assign(S,JSON.parse(localStorage.upper||"{}"))}catch(e){}
-const save=()=>{try{localStorage.upper=JSON.stringify(S)}catch(e){}};
+let saveWarned=false;
+const save=()=>{try{localStorage.upper=JSON.stringify(S)}catch(e){if(!saveWarned){saveWarned=true;sheet("This phone could not save your workout data. Storage may be full or blocked. Copy your stats from Settings, Sync soon so nothing is lost.")}}};
 let end=0;
 function tick(){const left=Math.ceil((end-Date.now())/1000);$("#rest").hidden=!end;if(!end)return;
 $("#rest span").textContent=left>0?"Rest "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Go. Next set."}
