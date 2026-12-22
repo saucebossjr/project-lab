@@ -1,0 +1,121 @@
+<!doctype html><meta charset="utf-8"><title>running</title>
+<!-- Tests for Gym Log. Loads the real app in a frame, replaces its network with a fake GitHub, and checks
+     ranks, history merging and sync. Run with tests/run.sh. Uses its own throwaway browser profile. -->
+<pre id="out"></pre><iframe id="app" src="../index.html" style="width:400px;height:600px"></iframe>
+<script>
+const out=document.getElementById("out");let pass=0,fail=0;
+const ok=(c,n)=>{c?pass++:fail++;out.textContent+=(c?"PASS ":"FAIL ")+n+"\n"};
+const wait=async(f,ms=4000)=>{const t=Date.now();while(Date.now()-t<ms){if(await f())return true;await new Promise(r=>setTimeout(r,25))}return false};
+const frame=document.getElementById("app");
+frame.onload=async()=>{try{await run(frame.contentWindow)}catch(e){fail++;out.textContent+="FAIL harness error: "+(e&&e.stack||e)+"\n"}
+ document.title=(fail?"FAILED ":"ALL PASSED ")+pass+"/"+(pass+fail);
+ fetch("/__result",{method:"POST",body:out.textContent+"RESULT: "+document.title}).catch(()=>{})};
+async function run(w){
+ const ev=s=>w.eval(s);
+ // ---------- ranking math ----------
+ ok(ev("e1({w:100,r:1})")===100,"1 rep: estimated max equals the weight");
+ ok(Math.abs(ev("e1({w:100,r:10})")-133.333)<.01,"Epley estimate for 100 x 10");
+ ok(ev("e1({w:100,r:20})")===ev("e1({w:100,r:12})"),"reps are capped at 12 for the estimate");
+ ok(ev("e1({w:'',r:5})")===0&&ev("e1({w:5000,r:5})")===0,"blank and absurd weights are ignored");
+ const c=[.5,1,1.25,1.5,2];
+ ok(ev("rkFromRatio(0,[.5,1,1.25,1.5,2])")===0,"zero ratio is unranked");
+ ok(ev("rkFromRatio(.2,[.5,1,1.25,1.5,2])")===1,"below Beginner is the first division");
+ ok(ev("rkFromRatio(.5,[.5,1,1.25,1.5,2])")===1,"exactly Beginner is Bronze 5");
+ ok(ev("rkFromRatio(1,[.5,1,1.25,1.5,2])")===6,"exactly Novice starts Silver 5");
+ ok(ev("rkFromRatio(2,[.5,1,1.25,1.5,2])")===21,"exactly Elite starts Diamond 5 (v=21)");
+ ok(ev("rkFromRatio(2.2,[.5,1,1.25,1.5,2])")===26,"10 percent above Elite starts Master");
+ ok(ev("rkFromRatio(99,[.5,1,1.25,1.5,2])")===36,"far above Elite caps at Champion");
+ let mono=true,prev=0;for(let r=.01;r<4;r+=.01){const v=ev("rkFromRatio("+r+",[.5,1,1.25,1.5,2])");if(v<prev)mono=false;prev=v}
+ ok(mono,"a higher ratio never gives a lower rank");
+ ok(ev("rkName(1)")==="Bronze 5"&&ev("rkName(5)")==="Bronze 1"&&ev("rkName(36)")==="Champion","rank names");
+ // ---------- fair-across-body-weights overall score ----------
+ ok(ev("overallScore({chest:21,back:31})")===26,"overall score is the average of ranked groups");
+ ok(ev("overallScore({})")===null&&ev("overallScore(null)")===null,"no ranks means no score");
+ ok(ev("overallScore({chest:'x',back:99,biceps:-4})")===36,"bad rank values are clamped or ignored");
+ ok(ev("overallScore({chest:1})")<ev("overallScore({chest:36})"),"a higher rank gives a higher score");
+ ok(ev("JSON.stringify(overallScore.toString()).includes('bw')")===false,"the score never looks at body weight");
+ // the board itself renders the fair table first, lowest rank last
+ ev("players=[{id:'alex',name:'Alex',lifts:{},rk:{chest:21,back:31},log:[]},{id:'cal',name:'Cal',lifts:{},rk:{chest:6},log:[]}];S.me={name:'Tester',sex:'m',bw:'180'};renderBoard()");
+ const bt=ev("document.querySelector('#v-board').textContent");
+ ok(/Overall rank \(fair across body weights\)/.test(bt)&&bt.indexOf("1. Alex")>=0&&bt.indexOf("2. Cal")>bt.indexOf("1. Alex"),"the board shows the fair overall rank, best player first");
+ ok(/raw pounds, not adjusted for body weight/.test(bt),"the pounds table says it is not adjusted for body weight");
+ // ---------- history merge ----------
+ ev("S.me={name:'Tester',sex:'m',bw:'180'};S.log=[];S.gone=[];S.last={};S.draft={}");
+ const wk={date:"12/20/2026",at:1,plan:"upper",day:"A",sets:{cp:[{w:"100",r:"10"}]}};
+ ok(ev("mergeLog("+JSON.stringify([wk])+")")===1,"merge adds a new workout");
+ ok(ev("mergeLog("+JSON.stringify([wk])+")")===0&&ev("S.log.length")===1,"merging the same workout twice does not duplicate it");
+ ev("S.gone=[logKey(S.log[0])];S.log=[]");
+ ok(ev("mergeLog("+JSON.stringify([wk])+")")===0,"a workout I deleted on purpose is not brought back");
+ ev("S.gone=[]");
+ let bad=null;try{bad=ev("mergeLog("+JSON.stringify([{date:'x',day:'ZZ',sets:{}},null,{date:'y',plan:'upper',day:'A',sets:{evil:[{w:'1',r:'1'}]}}])+")")}catch(e){bad="threw"}
+ ok(bad===1,"bad rows are skipped without throwing (the one row with a real day is kept, minus the fake exercise)");
+ ok(ev("S.log.every(w=>Object.keys(w.sets).every(k=>ALLX.some(x=>x[0]==k)))"),"unknown exercise ids are dropped");
+ // ---------- sync against a fake GitHub ----------
+ const store={};      // path -> {sha, text}
+ const calls=[];      // every request made
+ let mode={fail:false,conflicts:0,puts:0};
+ const b64=s=>btoa(unescape(encodeURIComponent(s)));
+ w.fetch=async(url,o={})=>{
+  url=String(url);calls.push({url,method:o.method||"GET",auth:!!(o.headers&&o.headers.Authorization)});
+  if(mode.fail)throw new TypeError("Failed to fetch");
+  const m=url.match(/contents\/(widgets\/upper\/players\/([^?]+))/);
+  const R=(code,body)=>({ok:code>=200&&code<300,status:code,json:async()=>body,headers:{get:()=>null}});
+  if(m&&(o.method||"GET")==="GET"){const f=store[m[1]];
+   if(o.headers&&o.headers.Accept&&/raw/.test(o.headers.Accept)){if(!f)return R(404,{});return {ok:true,status:200,json:async()=>JSON.parse(f.text),headers:{get:()=>null}}}
+   return f?R(200,{sha:f.sha,content:b64(f.text)}):R(404,{})}
+  if(m&&o.method==="PUT"){mode.puts++;
+   if(mode.conflicts>0){mode.conflicts--;return R(409,{})}
+   const body=JSON.parse(o.body);store[m[1]]={sha:"sha"+mode.puts,text:decodeURIComponent(escape(atob(body.content)))};return R(200,{})}
+  if(/players\/index\.json/.test(url))return R(200,["tester"]);
+  const p=url.match(/players\/([a-z0-9-]+\.json)/);if(p&&store["widgets/upper/players/"+p[1]])return R(200,JSON.parse(store["widgets/upper/players/"+p[1]].text));
+  return R(404,{});
+ };
+ w.localStorage.upperToken="github_pat_TESTTOKEN";
+ ev("S.log=[];S.gone=[];S.dirty=0");
+ ev("mergeLog("+JSON.stringify([wk,{...wk,date:'12/21/2026',sets:{cp:[{w:'110',r:'8'}]}}])+")");
+ await ev("publish()");
+ const f1=store["widgets/upper/players/tester.json"];
+ ok(!!f1,"first sync writes my file");
+ const dec=await w.unseal("tester",JSON.parse(f1.text));
+ ok(dec.log.length===2,"synced file contains both workouts");
+ ok(!("bw" in dec)&&!("sex" in dec)&&!JSON.stringify(dec).includes("180"),"body weight and sex are never uploaded");
+ ok(dec.log.every(x=>!("at" in x)),"the exact workout time is not uploaded");
+ ok(ev("S.log.some(x=>x.at>0)"),"the time is still kept on the phone for the progress chart");
+ ok(calls.filter(x=>x.auth).every(x=>x.url.startsWith("https://api.github.com/")),"the token is only ever sent to api.github.com");
+ // conflict: another write lands first, publish retries once and succeeds
+ mode.conflicts=1;mode.puts=0;await ev("publish()");
+ ok(mode.puts===2,"a 409 conflict is retried once and then saved");
+ // cloud has a longer history than this phone: it is merged in, not overwritten
+ const longer=await w.seal("tester",{name:"Tester",lifts:{},rk:{},log:[wk,{...wk,date:"12/10/2026"},{...wk,date:"12/11/2026"}]});
+ store["widgets/upper/players/tester.json"]={sha:"shaX",text:JSON.stringify(longer)};
+ ev("S.log=[];S.gone=[]");ev("mergeLog("+JSON.stringify([wk])+")");
+ await ev("publish()");
+ const dec2=await w.unseal("tester",JSON.parse(store["widgets/upper/players/tester.json"].text));
+ ok(dec2.log.length===3,"a shorter phone history never shrinks the cloud history");
+ // a file this app cannot decrypt is never overwritten
+ store["widgets/upper/players/tester.json"]={sha:"shaY",text:JSON.stringify({v:1,i:"AAAAAAAAAAAAAAAA",c:"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"})};
+ const before=store["widgets/upper/players/tester.json"].text;mode.puts=0;let threw=false;
+ try{await ev("publish()")}catch(e){threw=true}
+ ok(threw&&mode.puts===0&&store["widgets/upper/players/tester.json"].text===before,"an unreadable cloud file is left alone");
+ // ---------- offline, then back online ----------
+ store["widgets/upper/players/tester.json"]={sha:"shaZ",text:JSON.stringify(await w.seal("tester",{name:"Tester",lifts:{},rk:{},log:[wk]}))};
+ ev("S.dirty=0;S.log=[];S.gone=[]");ev("mergeLog("+JSON.stringify([wk,{...wk,date:'12/22/2026',sets:{cp:[{w:'120',r:'6'}]}}])+")");
+ mode={fail:true,conflicts:0,puts:0};
+ ev("autoSync()");
+ ok(await wait(()=>ev("!!syncErr")),"offline: the failure is noticed");
+ ok(ev("!!S.dirty")&&JSON.parse(w.localStorage.upper).dirty>0,"offline: the unsynced change is remembered on the phone");
+ ok(/No signal/.test(ev("syncErr")),"offline: the message says what happened in plain words");
+ mode.fail=false;w.dispatchEvent(new w.Event("online"));
+ ok(await wait(()=>!ev("S.dirty")),"back online: it syncs by itself");
+ const dec3=await w.unseal("tester",JSON.parse(store["widgets/upper/players/tester.json"].text));
+ ok(dec3.log.length===2&&ev("syncErr")==="","back online: the new workout reached the cloud and the error cleared");
+ // overlapping triggers do not stack up
+ mode.puts=0;ev("S.dirty=Date.now()");ev("autoSync();autoSync();autoSync()");
+ await wait(()=>!ev("syncing")&&mode.puts>0);await new Promise(r=>setTimeout(r,300));
+ ok(mode.puts<=2,"three quick sync triggers make at most two uploads ("+mode.puts+")");
+ // ---------- the service worker never caches GitHub API replies ----------
+ const sw=await (await fetch("../sw.js")).text();
+ ok(/origin!==self\.location\.origin/.test(sw),"service worker only handles this site's own files");
+ ok(JSON.parse(await (await fetch("../manifest.webmanifest")).text()).display==="standalone","web manifest is valid");
+}
+</script>
