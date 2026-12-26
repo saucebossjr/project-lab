@@ -39,6 +39,41 @@ async function run(w){
  const bt=ev("document.querySelector('#v-board').textContent");
  ok(/Overall rank \(fair across body weights\)/.test(bt)&&bt.indexOf("1. Alex")>=0&&bt.indexOf("2. Cal")>bt.indexOf("1. Alex"),"the board shows the fair overall rank, best player first");
  ok(/raw pounds, not adjusted for body weight/.test(bt),"the pounds table says it is not adjusted for body weight");
+ // ---------- swaps ----------
+ const few=ev("Object.entries(PLANS).flatMap(([p,q])=>Object.keys(q.days).flatMap(d=>exs(p,d).filter(e=>swapsFor(p,d,e[0]).length<3).map(e=>p+'/'+d+'/'+e[0]))).join()");
+ ok(few==="","every exercise in every plan has at least 3 swaps ("+few+")");
+ ok(ev("Object.entries(ALT).every(([a,l])=>new Set(l).size==l.length&&!l.includes(a)&&l.every(x=>CAT[x]&&MUS[x]))"),"every swap has a name and muscles, with no repeats");
+ ev("S.me={name:'Tester',sex:'m',bw:'180'};S.log=[];S.last={};S.draft={};S.extra={};S.swap={};S.editing=null;S.plan='full3';S.day='B';S.step=0;S.one=true;render()");
+ const D=w.document,plan0=ev("JSON.stringify(PLANS)");
+ const title=()=>D.querySelector("#list .swapname").textContent,choose=n=>{D.querySelector("#list .swapname").click();[...D.querySelectorAll("#sheet button")].find(b=>b.textContent.startsWith(n)).click()};
+ ok(title()==="Leg press","the plan's own exercise shows first");
+ const fill=(a,b)=>{const r=D.querySelector("#list .set"),i=r.querySelectorAll("input");i[0].value=a;i[0].oninput();i[1].value=b;i[1].oninput();r.querySelector("button").click()};
+ fill("200","10");choose("Hack squat machine");
+ ok(title()==="Hack squat machine"&&D.querySelectorAll("#list .set").length===3&&/3 x 8-12/.test(D.querySelector("#list h2").textContent),"a swap keeps the slot's sets and reps");
+ fill("180","8");
+ D.querySelector("#finish").click();[...D.querySelectorAll("#sheet button")].find(b=>b.textContent==="Save Workout").click();
+ ok(ev("JSON.stringify(S.log[0].sets)")==='{"lp":[{"w":"200","r":"10"}],"hsq":[{"w":"180","r":"8"}]}',"sets from before and after a swap are both saved");
+ ok(ev("JSON.stringify(PLANS)")===plan0&&ev("Object.keys(S.swap).length")===0,"the plan itself never changes and swaps reset after the workout");
+ ok(/\+110 XP/.test(D.body.textContent),"finishing shows the XP earned");
+ ok(/Hack squat machine: 180 x 8/.test(D.querySelector("#log").textContent),"history names the swapped exercise");
+ const L0=ev("JSON.stringify(S.log[0].sets)");
+ [...D.querySelectorAll("#log button")].find(b=>b.textContent==="Edit this workout").click();
+ ok(title()==="Hack squat machine","editing shows the swapped exercise");
+ D.querySelector("#finish").click();[...D.querySelectorAll("#sheet button")].find(b=>b.textContent==="Save Workout").click();
+ ok(ev("JSON.stringify(S.log[0].sets)")===L0&&ev("S.log.length")===1,"editing keeps every set of a swapped workout");
+ D.querySelectorAll("#sheet").forEach(x=>x.remove());D.querySelector("#rankup").hidden=true;
+ // ---------- rank per exercise ----------
+ const bad2=ev(`(()=>{const out=[];for(const bw of [110,180,260])for(const sex of ["m","f"]){S.me.bw=bw;S.me.sex=sex;for(const id in CAT){if(!stdOf(id))continue;
+  for(const reps of ["5","8-12","16-19"])for(const base of [0,20,95,300]){S.log=base?[{date:"x",day:"A",sets:{[id]:[{w:base,r:5}]}}]:[];S.last=base?{[id]:[{w:base,r:5}]}:{};
+   const t=rankTarget(id,reps);if(!t.to)continue;const inc=STEP[id]==2.5?2.5:5,hit=(w,r)=>rankAt(id,e1({w,r}));
+   if(hit(t.w,t.reps)!=t.to||t.to<=t.now||(t.w>inc&&hit(t.w-inc,t.reps)>(t.now||5))||(t.lastReps&&hit(t.last,t.lastReps)<=(t.now||5)))out.push([id,bw,sex,reps,base].join("/"))}}}return out.slice(0,5).join()})()`);
+ ok(bad2==="","doing the shown weight and reps always ranks up, and one step lighter does not ("+bad2+")");
+ ok(ev("Object.keys(CAT).filter(id=>!stdOf(id)).join()")==="pu,psh,sle,ssy,spl,hol,bph,pl".split(",").sort((a,b)=>ev("Object.keys(CAT)").indexOf(a)-ev("Object.keys(CAT)").indexOf(b)).join(),"only bodyweight and hold exercises (and one-leg extension) have no rank");
+ ev("S.me={name:'Tester',sex:'m',bw:''};S.log=[];S.last={};render()");
+ ok(/Add your weight/.test(D.querySelector("#list").textContent),"no body weight: asks for it instead of guessing");
+ // ---------- XP and levels ----------
+ ok(ev("xpOf({sets:{sq:[{w:'500',r:'5'}]}})")===ev("xpOf({sets:{lat:[{w:'5',r:'5'}]}})"),"XP ignores how heavy the lift is");
+ ok(ev("levelOf(0).lvl")===1&&ev("levelOf(149).lvl")===1&&ev("levelOf(150).lvl")===2&&ev("levelOf(350).lvl")===3&&ev("levelOf(-5).lvl")===1&&ev("levelOf('x').lvl")===1,"level cutoffs");
  // ---------- history merge ----------
  ev("S.me={name:'Tester',sex:'m',bw:'180'};S.log=[];S.gone=[];S.last={};S.draft={}");
  const wk={date:"12/20/2026",at:1,plan:"upper",day:"A",sets:{cp:[{w:"100",r:"10"}]}};
