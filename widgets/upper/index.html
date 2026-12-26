@@ -119,6 +119,24 @@ label input[type=checkbox]:checked{border-color:var(--tint)}
 #stepnav{display:flex;gap:10px;margin:4px 0 8px}
 #stepnav button{flex:1;font:20px var(--disp);letter-spacing:.03em;min-height:52px}
 #stepnav .next{background:var(--tint);color:var(--on)}
+.swapname{font:inherit;letter-spacing:inherit;color:inherit;background:none;padding:0;min-height:0;border-radius:4px;text-align:left;position:relative}
+.swapname::before{content:"";position:absolute;inset:-12px -8px}
+.swapname::after{content:"";display:inline-block;width:8px;height:8px;margin:0 4px 4px 10px;border:solid var(--tint);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+#sheet .swap{max-height:85vh;overflow:auto;border-radius:14px}
+#sheet .swap button{margin:0;border-radius:0;font-size:17px;padding:10px 16px;text-align:left;color:var(--ink);border-bottom:.5px solid var(--sep)}
+#sheet .swap button strong,#sheet .swap button span{display:block}
+#sheet .swap button span{font-size:13px;font-weight:400;color:var(--dim)}
+#sheet .swap button.on{background:var(--fill)}#sheet .swap button.on strong{color:var(--tint)}
+#sheet .swap .close{position:sticky;bottom:0;text-align:center;color:var(--tint);border-radius:0 0 14px 14px}
+.exrank{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:14px}
+.exrank .rchip{flex:none}
+.exrank button{min-height:44px;font-size:14px;color:var(--tint)}
+.xpbar{height:10px;border-radius:5px;background:var(--fill);overflow:hidden;margin-top:8px}
+.xpbar i{display:block;height:100%;border-radius:5px;background:var(--tint)}
+.lvl{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lvl strong{font:23px/1.1 var(--disp);font-weight:400;letter-spacing:.015em}
+#welcome .lvlbox{margin-top:14px}
+#ru-list{max-height:45vh;overflow:auto}
 #welcome{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;padding:calc(48px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}
 #welcome>div{max-width:480px;margin:auto}
 #welcome h1{font-size:40px;margin-bottom:6px}
@@ -169,6 +187,7 @@ svg.body{max-width:500px}
 <div id="welcome" hidden><div>
 <h1 id="wtitle">Welcome</h1>
 <p class="sub" id="wsync"></p>
+<div class="lvlbox" id="wlevel"></div>
 <button class="done-btn" id="wresume" hidden></button>
 <h2 id="wask">What are you training today?</h2>
 <div class="seg" id="days"></div>
@@ -189,6 +208,25 @@ svg.body{max-width:500px}
 <script>
 const planOf=p=>PLANS[p]||PLANS.upper;
 const exs=(p,d)=>((planOf(p).days[d])||{ex:[]}).ex;
+// swaps for a day: S.swap["plan/day/exercise id"] lists what was picked in that slot, the last one is showing
+const swKey=(p,d,id)=>p+"/"+d+"/"+id;
+const picked=(p,d,id)=>((S.swap||{})[swKey(p,d,id)]||[]).filter(x=>x==id||CAT[x]);
+// the day as it stands now: same slots, sets, reps and rest as the plan, with any swapped exercise in place
+const dayNow=(p,d)=>exs(p,d).map(e=>{const now=picked(p,d,e[0]).slice(-1)[0]||e[0];return [now,now==e[0]?e[1]:CAT[now],e[2],e[3],e[4],e]});
+// every exercise used in the day, so sets done before a swap are still saved
+const dayIds=(p,d)=>[...new Set(exs(p,d).flatMap(e=>[e[0],...picked(p,d,e[0])]))];
+const clearSwaps=(p,d)=>{for(const e of exs(p,d))if(S.swap)delete S.swap[swKey(p,d,e[0])]};
+// choices for a slot, leaving out anything already in the rest of the day
+function swapsFor(p,d,id){const used=new Set(exs(p,d).filter(e=>e[0]!=id).flatMap(e=>[e[0],...picked(p,d,e[0])]));return (ALT[id]||[]).filter(x=>!used.has(x))}
+function openSwap(e){
+ const [id,name]=e,now=picked(S.plan,S.day,id).slice(-1)[0]||id,o=el("div"),box=el("div","swap");o.id="sheet";
+ box.append(el("p",null,"Swap for today. Same sets and reps."));
+ for(const x of [id,...swapsFor(S.plan,S.day,id)]){
+  const b=el("button",x==now?"on":"");b.append(el("strong",null,x==id?name:CAT[x]),el("span",null,(x==id?"In your plan. ":"")+"Works "+(MUS[x]||"").split(" · ")[0].toLowerCase()));
+  if(x==now)b.setAttribute("aria-current","true");
+  b.onclick=()=>{o.remove();if(x==now)return;S.swap=S.swap||{};const k=swKey(S.plan,S.day,id);S.swap[k]=(S.swap[k]||[]).filter(y=>y!=x).concat(x);save();render()};box.append(b)}
+ const close=el("button","close","Cancel");close.onclick=()=>o.remove();box.append(close);
+ o.onclick=ev=>{if(ev.target==o)o.remove()};o.append(box);document.body.append(o)}
 const dname=(p,d)=>((planOf(p).days[d])||{}).name||d||"";
 // double progression: hit the top of the rep range on every set at your top weight, then add weight
 function nudge(id,range,prev){
@@ -236,22 +274,23 @@ $("#todayname").textContent=dname(S.plan,S.day);$("#todayplan").textContent=pl.n
 for(const [k,dd] of Object.entries(pl.days)){const b=el("button",(S.day==k?"on ":"")+(k==upDay?"up":""),dd.name);b.id="t"+k;b.style.minWidth="30%";
  b.onclick=()=>{if(S.editing!=null)return sheet("Finish or cancel the edit first.");S.day=k;S.step=0;save();render();if(typeof closeWelcome=="function")closeWelcome()};dv.append(b)}
 const list=$("#list");list.textContent="";
-const all=exs(S.plan,S.day),one=S.one!==false&&all.length>1;
+const all=dayNow(S.plan,S.day),one=S.one!==false&&all.length>1;
 if(!(S.step>=0&&S.step<all.length))S.step=0;
 $("#stepbar").hidden=!one;$("#stepnav").hidden=!one;
 if(one){
  const sb=$("#stepbar"),row=el("div","row2");sb.textContent="";
- all.forEach(([xid,xn],i)=>{const sg=el("button","stepseg"+(i==S.step?" cur":""));sg.setAttribute("aria-label","Exercise "+(i+1)+": "+xn);
-  if((S.draft[xid]||[]).some(q=>q.ok))sg.style.background=plateColor(xid);
+ all.forEach(([xid,xn,,,,base],i)=>{const sg=el("button","stepseg"+(i==S.step?" cur":""));sg.setAttribute("aria-label","Exercise "+(i+1)+": "+xn);
+  if([xid,base[0],...picked(S.plan,S.day,base[0])].some(x=>(S.draft[x]||[]).some(q=>q.ok)))sg.style.background=plateColor(xid);
   sg.onclick=()=>{S.step=i;save();render();scrollTo(0,0)};row.append(sg)});
  sb.append(el("p","sub","Exercise "+(S.step+1)+" of "+all.length),row);
  const nv=$("#stepnav");nv.textContent="";
  if(S.step>0){const bk=el("button",null,"Back");bk.onclick=()=>{S.step--;save();render();scrollTo(0,0)};nv.append(bk)}
  if(S.step<all.length-1){const nx=el("button","next","Next exercise");nx.onclick=()=>{S.step++;save();render();scrollTo(0,0)};nv.append(nx)}
 }
-for(const [id,name,n,reps,rest] of (one?[all[S.step]]:all)){
- const c=el("div","card"),h=el("h2",null,name);c.style.borderLeft="6px solid "+plateColor(id);c.style.borderRadius="4px 12px 12px 4px";h.append(el("span",null,n+" x "+reps));c.append(h);
+for(const [id,name,n,reps,rest,base] of (one?[all[S.step]]:all)){
+ const c=el("div","card"),h=el("h2"),sw=el("button","swapname",name);sw.setAttribute("aria-label",name+", tap to swap exercise");sw.onclick=()=>openSwap(base);h.append(sw);c.style.borderLeft="6px solid "+plateColor(id);c.style.borderRadius="4px 12px 12px 4px";h.append(el("span",null,n+" x "+reps));c.append(h);
  if(MUS[id]){const [main,help]=MUS[id].split(" · ");c.append(el("p","last","Works "+main.toLowerCase()+(help?", with help from "+help:"")))}
+ if(typeof exRank=="function")c.append(exRank(id,reps));
  const prev=S.last[id]||[];
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
  const nz=nudge(id,reps,prev);
@@ -284,7 +323,8 @@ if(S.editing!=null&&S.log[S.editing])$("#edittext").textContent="Editing the "+d
 const log=$("#log");log.textContent="";
 if(!S.log.length)log.append(el("p",null,"Nothing yet."));
 S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+", "+dname(w.plan,w.day)));
- for(const [id,name] of exs(w.plan,w.day)){const s=w.sets[id];if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
+ const names=new Map(exs(w.plan,w.day).map(e=>[e[0],e[1]]));
+ for(const id of new Set([...names.keys(),...Object.keys(w.sets)])){const s=w.sets[id],name=names.get(id)||CAT[id]||id;if(s)d.append(el("p",null,name+": "+s.map(x=>(x.w||"-")+" x "+(x.r||"-")).join(", ")))}
  const del=el("button",null,"Delete this workout");del.style.marginTop="8px";
  del.onclick=()=>S.editing!=null?sheet("Finish or cancel the edit first."):sheet("Delete this workout? This can't be undone.","Delete",()=>{S.gone=(S.gone||[]).concat(logKey(S.log[wi])).slice(-300);S.log.splice(wi,1);rebuildLast();save();render();if(typeof autoSync=="function")autoSync()});
  const ed=el("button",null,"Edit this workout");ed.style.marginTop="8px";ed.style.marginRight="8px";
@@ -292,6 +332,12 @@ S.log.forEach((w,wi)=>{const d=el("details");d.append(el("summary",null,w.date+"
   if(Object.values(S.draft).some(a=>(a||[]).some(s=>s.ok)))return sheet("Finish or clear the workout you're logging first.");
   S.prevDay=S.day;S.prevPlan=S.plan;S.plan=PLANS[w.plan]?w.plan:"upper";S.day=w.day;S.editing=wi;S.extra={};S.step=0;
   for(const [id,,n] of exs(w.plan,w.day)){const a=w.sets[id]||[];S.draft[id]=a.map(s=>({w:s.w,r:s.r,ok:true}));if(a.length>n)S.extra[id]=a.length-n}
+  // put swapped exercises back in the slot they came from, an unused slot first
+  clearSwaps(S.plan,S.day);const slots=exs(w.plan,w.day),free=e=>!w.sets[e[0]]&&!picked(S.plan,S.day,e[0]).length;
+  for(const x in w.sets){if(slots.some(e=>e[0]==x))continue;
+   const fits=slots.filter(e=>(ALT[e[0]]||[]).includes(x)),e=fits.find(free)||fits[0]||slots.find(free)||slots[0],k=swKey(S.plan,S.day,e[0]);
+   S.swap=S.swap||{};(S.swap[k]=S.swap[k]||[]).push(x);
+   S.draft[x]=w.sets[x].map(s=>({w:s.w,r:s.r,ok:true}));if(w.sets[x].length>e[2])S.extra[x]=w.sets[x].length-e[2]}
   save();render();scrollTo(0,0)};
  d.append(ed,del);d.style.marginTop="10px";log.append(d)})
 }
@@ -300,23 +346,28 @@ function renderWarm(){
  const list=LOWER.has((exs(S.plan,S.day)[0]||[])[0])?WARM_LOW:WARM_UP;
  list.forEach((t,i)=>{const l=el("label"),c=el("input");c.type="checkbox";c.checked=!!S.warm[i];c.onchange=()=>{S.warm[i]=c.checked;save()};l.append(c,t);w.append(l)})}
 renderWarm();
-$("#editcancel").onclick=()=>{for(const [id] of exs(S.plan,S.day))delete S.draft[id];S.extra={};S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null;save();render()};
+$("#editcancel").onclick=()=>{for(const id of dayIds(S.plan,S.day))delete S.draft[id];clearSwaps(S.plan,S.day);S.extra={};S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null;save();render()};
 $("#plan").onchange=()=>{const v=$("#plan").value;
  if(S.editing!=null||Object.values(S.draft).some(a=>(a||[]).some(x=>x.ok))){$("#plan").value=PLANS[S.plan]?S.plan:"upper";return sheet("Finish or clear the workout you're logging first.")}
  S.plan=v;S.day=Object.keys(PLANS[v].days)[0];S.extra={};S.step=0;save();render()};
 $("#finish").onclick=()=>{
- const sets={};for(const [id] of exs(S.plan,S.day)){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
+ const sets={};for(const id of dayIds(S.plan,S.day)){const d=(S.draft[id]||[]).filter(s=>s.ok).map(({w,r})=>({w,r}));if(d.length)sets[id]=d}
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
  sheet("Save this workout?","Save Workout",()=>{
- const pr=typeof prCheck=="function"?prCheck(sets):"",rbefore=typeof rankMap=="function"?rankMap():{};
+ const pr=typeof prCheck=="function"?prCheck(sets):"",rbefore=typeof rankMap=="function"?rankMap():{},ids=Object.keys(sets),ebefore=typeof exRanks=="function"?exRanks(ids):{},xbefore=xpTotal(S.log);
  const entry={date:new Date().toLocaleDateString(),at:Date.now(),plan:S.plan,day:S.day,sets},old=S.editing!=null?S.log[S.editing]:null;
  if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null}
  else{S.log.unshift(entry);Object.assign(S.last,sets)}
- for(const [id] of exs(entry.plan,entry.day)){delete S.draft[id];if(S.extra)delete S.extra[id]}
+ for(const id of dayIds(entry.plan,entry.day)){delete S.draft[id];if(S.extra)delete S.extra[id]}
+ clearSwaps(entry.plan,entry.day);
  if(!old){const ks=Object.keys(planOf(S.plan).days);S.day=ks[(ks.indexOf(S.day)+1)%ks.length]}S.warm=old?S.warm:[];S.step=0;end=0;letSleep();save();
  document.querySelectorAll("#warm input").forEach(c=>c.checked=false);render();tick();scrollTo(0,0);if(typeof autoSync=="function")autoSync();
  const ups=typeof rankUps=="function"?rankUps(rbefore,rankMap()):[];
- if(ups.length)showRankUp(ups,pr);else if(pr)sheet(pr)})};
+ if(typeof exRankUps=="function")ups.push(...exRankUps(ebefore,exRanks(ids)));
+ const note=[old?"":xpNote(xbefore,xpTotal(S.log)),pr].filter(Boolean).join(" ");
+ if(ups.length)showRankUp(ups,note);else if(note)sheet(note)})};
+// what a finished workout earned
+function xpNote(a,b){const x=levelOf(a),y=levelOf(b);return (y.lvl>x.lvl?"Level up! You're level "+y.lvl+". ":"")+"+"+(b-a)+" XP. "+(y.need-y.into)+" XP to level "+(y.lvl+1)+"."}
 function sheet(msg,ok,run){
  const o=el("div"),box=el("div"),close=el("button",null,ok?"Cancel":"OK");o.id="sheet";box.append(el("p",null,msg));
  if(ok){const b=el("button",null,ok);b.onclick=()=>{o.remove();run()};box.append(b)}

@@ -58,6 +58,38 @@ function showRankUp(ups,pr){
  if(pr)list.append(el("p","last",pr));
  $("#ru-ok").onclick=()=>{$("#rankup").hidden=true};
  $("#rankup").hidden=false}
+// ---- the rank of a single exercise, and what it takes to move up at my body weight ----
+const stdOf=id=>{for(const g of GROUPS)for(const l of g[2])if(l[0]==id)return l[2];return STD[id]||null};
+const canRank=()=>+(S.me||{}).bw>0&&!!S.me.sex;
+function exBest(id){
+ const pub=(players||[]).find(p=>p.id==slug((S.me||{}).name||""));
+ return e1(topSet([...S.log.map(w=>topSet(w.sets[id])),pub&&pub.lifts[id]&&pub.lifts[id].best].filter(Boolean)))}
+const rankAt=(id,max)=>{const c=stdOf(id);return c&&canRank()?rkFromRatio(max/S.me.bw,c[S.me.sex]):0};
+const exRanks=ids=>Object.fromEntries(ids.map(id=>[id,rankAt(id,exBest(id))]));
+const exRankUps=(a,b)=>Object.keys(b).filter(id=>b[id]>(a[id]||0)).map(id=>({k:id,label:CAT[id]||exName(id),from:a[id]||0,to:b[id],tierUp:a[id]>0&&rkTier(b[id])>rkTier(a[id])}));
+// the lightest weight that ranks up at the plan's rep count, and the reps that would do it at the last weight used
+function rankTarget(id,range){
+ const c=stdOf(id);if(!c||!canRank())return null;
+ const now=rankAt(id,exBest(id)),goal=now||5; // not ranked yet: aim for the first tier up
+ if(now>=36)return {now};
+ const reps=parseInt(range)||8,inc=STEP[id]==2.5?2.5:5,need=rkNextRatio(goal,c[S.me.sex])*S.me.bw;
+ let w=Math.max(inc,Math.floor(need/(e1({w:100,r:reps})/100)/inc)*inc);
+ while(rankAt(id,e1({w,r:reps}))<=goal&&w<2000)w+=inc;
+ const last=Math.max(0,...(S.last[id]||[]).map(s=>+s.w||0));let r=0;
+ if(last>0&&last<w)for(let i=1;i<=12&&!r;i++)if(rankAt(id,e1({w:last,r:i}))>goal)r=i;
+ return {now,to:rankAt(id,e1({w,r:reps})),w,reps,last,lastReps:r}}
+function exRank(id,range){
+ const c=el("div","exrank");
+ if(!stdOf(id)){c.append(el("span","cue","No strength standard for this one, so it has no rank. It still earns XP."));return c}
+ if(!canRank()){const b=el("button",null,"Add your weight to see your rank");b.onclick=openSettings;c.append(b);return c}
+ const t=rankTarget(id,range),lb=w=>w+" lb"+(DUMB.has(id)?" dumbbell":"");
+ c.append(rankChip(t.now),el("span",null,t.to?lb(t.w)+" x "+t.reps+(t.lastReps?" or "+lb(t.last)+" x "+t.lastReps:"")+" for "+rkName(t.to)+(ROUGH.has(id)?" (rough, machines differ)":""):"Top rank reached."));
+ return c}
+// my level and the bar to the next one
+function levelBox(log){
+ const l=levelOf(xpTotal(log)),d=el("div"),h=el("div","lvl"),bar=el("div","xpbar"),i=el("i");
+ h.append(el("strong",null,"Level "+l.lvl),el("span","sub",l.into+" / "+l.need+" XP"));
+ i.style.width=l.into/l.need*100+"%";bar.append(i);d.append(h,bar);return d}
 // a rank badge: the emblem and the rank name
 const rankChip=(v,label)=>{const s=el("span","rchip");s.innerHTML=rkIcon(v,28);const t=el("span");t.textContent=(label?label+": ":"")+rkName(v);s.append(t);return s};
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -74,8 +106,8 @@ function profileFields(done){
 function choose(name){
  const old=(S.me||{}).name;
  if(old&&old!=name){
-  S.people=S.people||{};S.people[old]={draft:S.draft,last:S.last,log:S.log,warm:S.warm,me:S.me};
-  Object.assign(S,S.people[name]||{draft:{},last:{},log:[],warm:[],me:{}})}
+  S.people=S.people||{};S.people[old]={draft:S.draft,last:S.last,log:S.log,warm:S.warm,me:S.me,swap:S.swap||{}};
+  Object.assign(S,{swap:{}},S.people[name]||{draft:{},last:{},log:[],warm:[],me:{}})}
  S.me=Object.assign({sex:"",bw:""},S.me,{name});save();
  document.querySelectorAll("#warm input").forEach((c,i)=>c.checked=!!S.warm[i]);render()}
 function refresh(){
@@ -90,7 +122,7 @@ function showWho(){
  if($("#who"))$("#who").remove();
  const o=el("div"),box=el("div");o.id="who";o.append(box);document.body.append(o);
  const profile=()=>{box.textContent="";box.append(el("h1",null,"Hey "+S.me.name),el("p","sub","Used for your ranks. Stays on this phone."));
-  const b=el("button","done-btn","Let's lift");b.onclick=()=>{o.remove();refresh()};box.append(...profileFields(()=>{}),b)};
+  const b=el("button","done-btn","Let's lift");b.onclick=()=>{o.remove();render();refresh()};box.append(...profileFields(()=>{}),b)};
  const go=name=>{choose(name);refresh();profile()};
  box.append(el("h1",null,"Who are you?"),el("p","sub","This phone will remember."));
  for(const n of [...new Set(["Karter","Calvin",...(players||[]).map(p=>p.name),...Object.keys(S.people||{})])]){const b=el("button",null,n);b.onclick=()=>go(n);box.append(b)}
@@ -147,6 +179,7 @@ function renderSettings(){
 function renderRanks(){
  const box=$("#v-ranks");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
  if(!(+S.me.bw>0&&S.me.sex)){const set=card("Add your weight");set.append(el("p","cue","Ranks compare your lifts to your bodyweight."));const g=el("button","done-btn","Open Settings");g.onclick=openSettings;set.append(g);box.append(set)}
+ const lv=card();lv.append(levelBox(S.log),el("p","cue","Every workout earns 100 XP plus 5 for each set, however heavy you lift."));box.append(lv);
  const lifts=mine();
  for(const g of GROUPS){
   const b=bestOf(g,lifts),n=b.n,c=card(g[1]);
@@ -187,7 +220,7 @@ async function load(){
  // GitHub's API read is fresh, while the published site can lag a minute or two behind a sync
  const fresh=async f=>{const r=await fetch("https://api.github.com/repos/saucebossjr/project-lab/contents/widgets/upper/players/"+f,{headers:{Accept:"application/vnd.github.raw+json"},cache:"no-cache"});if(!r.ok)throw 0;return r.json()};
  const ids=await get("index.json");
- const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fresh(i+".json").catch(()=>get(i+".json")).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},rk:p.rk&&typeof p.rk=="object"?p.rk:{},log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
+ const all=await Promise.all(ids.filter(i=>/^[a-z0-9-]+$/.test(i)).map(i=>fresh(i+".json").catch(()=>get(i+".json")).then(async p=>{if(p&&p.c)p=await unseal(i,p).catch(()=>({locked:1}));return {id:i,name:String(p.name||i).slice(0,20),lifts:p.lifts||{},rk:p.rk&&typeof p.rk=="object"?p.rk:{},xp:Math.max(0,+p.xp||0),log:Array.isArray(p.log)?p.log:[],locked:!!p.locked}}).catch(()=>null)));
  return all.filter(Boolean)}
 
 // ---- sync: write my own stats file straight to GitHub with a token kept on this phone ----
@@ -199,7 +232,7 @@ function myStats(){
  const id=slug((S.me||{}).name||""),lifts=mine();
  if(!id)throw "Pick who you are first.";
  if(!Object.keys(lifts).length)throw "Finish a workout first.";
- return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,rk:rankMap(lifts),log:(S.log||[]).slice(0,200).map(({at,...w})=>w)}} // the exact workout time (at) stays on this phone, only the date is shared
+ return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,rk:rankMap(lifts),xp:xpTotal(S.log),log:(S.log||[]).slice(0,200).map(({at,...w})=>w)}} // the exact workout time (at) stays on this phone, only the date is shared
 async function publish(again){
  await key();
  players=await load();
@@ -356,6 +389,8 @@ function renderBoard(){
  {const me0=slug((S.me||{}).name||"");
   table("Overall rank (fair across body weights)",p=>overallScore(p.id==me0?rankMap(mine()):p.rk),v=>rkName(Math.round(v))+" ("+v.toFixed(1)+")");
   box.append(el("p","sub","Average rank across every muscle group you are ranked in. Heavier lifters get no head start, because ranks compare each lift to your own body weight."))}
+ {const me0=slug((S.me||{}).name||"");
+  table("Level (most workouts)",p=>(p.id==me0?xpTotal(S.log):Math.max(p.xp||0,xpTotal(p.log)))||null,v=>"Level "+levelOf(v).lvl+" ("+v+" XP)")}
  table("Heaviest (raw pounds, not adjusted for body weight)",p=>pounds(p)||null,v=>Math.round(v)+" lb");
  table("Most improved",p=>pounds(p)&&pounds(p,"start")?(pounds(p)/pounds(p,"start")-1)*100:null,v=>(v>=0?"+":"")+v.toFixed(1)+"%");
 
@@ -379,6 +414,7 @@ function renderBoard(){
 for(const b of document.querySelectorAll("#nav button"))b.onclick=()=>{
  for(const x of document.querySelectorAll("#nav button")){x.classList.toggle("on",x==b);$("#v-"+x.dataset.v).hidden=x!=b}
  $("#v-settings").hidden=true;$("#title").textContent=b.textContent;scrollTo(0,0);
+ if(b.dataset.v=="work")render();
  if(b.dataset.v=="ranks")renderRanks();
  if(b.dataset.v=="board"){renderBoard();load().then(p=>{players=p;renderBoard()}).catch(()=>{players=players||[];renderBoard()})}};
 
@@ -391,6 +427,7 @@ const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?
 function renderWelcome(){
  const name=(S.me||{}).name,t=token();let at=0;try{at=+localStorage.upperSynced||0}catch(e){}
  $("#wtitle").textContent=name?"Welcome back, "+name:"Welcome";
+ $("#wlevel").replaceChildren(...(name?[levelBox(S.log)]:[]));
  $("#wsync").textContent=!t?"Sync is off. Open Settings, the gear at the top right, to turn it on.":syncErr?"Your last sync failed. Open Settings to try again.":S.dirty?"Not synced yet. Your workouts are safe on this phone and will upload when you have signal.":syncNote||("Synced"+(at?", last "+ago(at):"")+".");
  const drafting=S.editing!=null||Object.values(S.draft||{}).some(a=>(a||[]).some(x=>x.ok));
  $("#wresume").hidden=!drafting;$("#wresume").textContent=S.editing!=null?"Keep editing your workout":"Continue your workout";
@@ -400,7 +437,7 @@ function openWelcome(){renderWelcome();$("#welcome").hidden=false;scrollTo(0,0)}
 // pull my saved history on launch (reads only, writes nothing)
 function startupSync(){if(!token())return;if(S.dirty)setTimeout(autoSync,0);restore().then(()=>{syncNote="Synced with GitHub.";renderWelcome()}).catch(e=>{const m=String(e&&e.message||e);syncNote=/Nothing saved/.test(m)?"Sync is on. Nothing saved yet.":"Couldn't reach GitHub. Your workouts are safe on this phone.";renderWelcome()})}
 $("#updatehint").onclick=updateApp;$("#wresume").onclick=closeWelcome;$("#wskip").onclick=closeWelcome;$("#change").onclick=openWelcome;
-refresh();
+render();refresh();
 openWelcome();startupSync();checkForUpdate();
 if(!(S.me&&S.me.name))showWho();
 load().then(p=>{players=p;refresh()}).catch(()=>{});

@@ -80,3 +80,86 @@ function bodyFigure(rk){
   num("back",B,92)+num("shoulders",B-50,72)+num("shoulders",B+50,72)+num("triceps",B-80,76)+num("triceps",B+80,76)+num("hams",B-18,158)+num("hams",B+18,158)+num("hams",B-18,210)+num("hams",B+18,210)+num("calves",B-19,272)+num("calves",B+19,272);
  const lab=(t,x)=>`<text x="${x}" y="330" text-anchor="middle" font-size="12" fill="#98a2b0" font-family="Avenir Next,system-ui,sans-serif">${t}</text>`;
  return `<svg class="body" viewBox="2 0 476 338" role="img" aria-label="Flexing body figure colored by muscle rank, listed below">${front}${back}${lab("Front",F)}${lab("Back",B)}</svg>`}
+
+// Standards for exercises that show their own rank but don't count toward a muscle group's rank (those are in GROUPS, board.js).
+// Same source and format: strengthlevel.com "Bodyweight Ratio" tables, whole community, read 2026-12-26. Dumbbell lifts are per dumbbell.
+const STD={
+sm:{m:[.5,.75,1.25,1.5,2],f:[.25,.45,.7,1,1.4]},
+cp:{m:[.5,.75,1,1.5,2],f:[.15,.35,.55,.85,1.2]},
+pec:{m:[.5,.75,1,1.5,2],f:[.2,.35,.6,.9,1.2]},
+cfl:{m:[.1,.25,.45,.75,1.1],f:[.05,.15,.3,.45,.7]},
+msp:{m:[.25,.5,1,1.5,2],f:[.1,.25,.5,.75,1.05]},
+tm:{m:[.25,.5,1,1.25,1.75],f:[.2,.4,.6,.9,1.2]},
+ote:{m:[.05,.15,.25,.45,.6],f:[.05,.1,.2,.3,.4]},
+row:{m:[.5,.75,1.25,1.75,2.5],f:[.25,.5,.75,1.25,1.5]},
+cg:{m:[.75,1,1.25,1.5,1.75],f:[.4,.6,.8,1.05,1.3]},
+scr:{m:[.5,.75,1,1.5,1.75],f:[.35,.5,.75,1,1.3]},
+fp:{m:[.2,.35,.6,.9,1.25],f:[.15,.3,.5,.75,1.05]},
+rev:{m:[.25,.5,.75,1.25,1.5],f:[.15,.3,.45,.65,.9]},
+dcu:{m:[.1,.15,.3,.4,.55],f:[.05,.1,.2,.3,.4]},
+bc:{m:[.3,.5,.7,1,1.35],f:[.15,.25,.4,.6,.8]},
+ssq:{m:[.75,1,1.5,2,2.75],f:[.25,.5,1,1.5,2]},
+gsq:{m:[.2,.35,.55,.75,1.05],f:[.15,.25,.4,.6,.8]},
+lc:{m:[.5,.75,1,1.5,2],f:[.3,.5,.75,1.05,1.4]},
+le:{m:[.5,1,1.25,1.75,2.5],f:[.25,.5,1,1.25,1.75]},
+cr:{m:[.5,1,1.75,2.75,3.75],f:[.25,.75,1.25,2.25,3]},
+ibb:{m:[.5,.75,1,1.5,1.75],f:[.25,.4,.65,.95,1.25]},
+dcb:{m:[.75,1,1.25,1.75,2.25],f:[.25,.5,.75,1.25,1.5]},
+cgb:{m:[.5,.75,1.25,1.5,2],f:[.3,.5,.75,1.05,1.35]},
+dfp:{m:[.15,.3,.45,.6,.85],f:[.1,.2,.3,.4,.5]},
+ddb:{m:[.2,.3,.45,.65,.9],f:[.1,.2,.35,.5,.7]},
+dfl:{m:[.1,.2,.3,.45,.6],f:[.05,.1,.2,.25,.35]},
+idf:{m:[.1,.2,.3,.45,.65],f:[.05,.1,.2,.3,.4]},
+arn:{m:[.1,.2,.3,.45,.55],f:[.1,.15,.2,.25,.35]},
+psp:{m:[.5,.75,1,1.25,1.75],f:[.35,.5,.7,.9,1.15]},
+lmp:{m:[.25,.45,.7,1.05,1.45],f:[.15,.25,.45,.65,.9]},
+clr:{m:[.05,.1,.2,.35,.5],f:[.05,.1,.15,.25,.4]},
+mlr:{m:[.3,.5,.75,1.1,1.45],f:[.15,.25,.4,.6,.85]},
+upr:{m:[.1,.2,.3,.45,.65],f:[.1,.15,.2,.3,.4]},
+rpd:{m:[.2,.35,.6,.85,1.15],f:[.15,.25,.4,.6,.8]},
+cot:{m:[.15,.3,.55,.8,1.15],f:[.1,.2,.35,.5,.7]},
+skc:{m:[.2,.35,.55,.75,1],f:[.1,.2,.3,.5,.65]},
+sdm:{m:[.75,1,1.5,2,2.5],f:[.5,.5,1,1.25,1.5]},
+kbk:{m:[.05,.1,.25,.35,.5],f:[.05,.1,.15,.25,.3]},
+tbr:{m:[.5,.75,1,1.5,2],f:[.25,.4,.7,1,1.35]},
+csd:{m:[.15,.3,.45,.7,.95],f:[.1,.2,.35,.5,.65]},
+bdr:{m:[.15,.25,.45,.65,.95],f:[.1,.2,.3,.45,.6]},
+rgp:{m:[.5,.75,1.25,1.5,2],f:[.4,.6,.8,1.1,1.35]},
+sap:{m:[.25,.4,.65,1,1.35],f:[.15,.3,.45,.7,.95]},
+drf:{m:[.05,.1,.2,.35,.55],f:[.05,.1,.15,.25,.35]},
+crf:{m:[.05,.1,.3,.5,.8],f:[.05,.1,.2,.35,.5]},
+ccb:{m:[.25,.4,.65,.95,1.3],f:[.1,.25,.4,.6,.85]},
+prc:{m:[.25,.4,.55,.8,1.05],f:[.15,.25,.4,.55,.75]},
+idc:{m:[.1,.15,.25,.35,.45],f:[.1,.1,.2,.25,.3]},
+con:{m:[.1,.2,.25,.4,.5],f:[.1,.15,.2,.25,.35]},
+chc:{m:[.2,.35,.55,.8,1.15],f:[.15,.25,.4,.6,.8]},
+rbc:{m:[.15,.3,.5,.75,1],f:[.1,.2,.35,.5,.65]},
+hsq:{m:[.75,1.25,2,2.75,3.75],f:[.5,.75,1.5,2.25,3]},
+fsq:{m:[.75,1,1.25,1.75,2.25],f:[.5,.75,1,1.25,1.5]},
+bsq:{m:[1,1.5,2.25,3.25,4.5],f:[.5,1,1.75,2.5,3.5]},
+bss:{m:[.15,.25,.4,.6,.85],f:[.1,.2,.35,.5,.65]},
+lun:{m:[.1,.2,.4,.6,.8],f:[.1,.2,.3,.45,.65]},
+hlp:{m:[.75,1.5,2.25,3.25,4.25],f:[.5,1,1.75,2.5,3.25]},
+tbd:{m:[1.25,1.5,2,2.75,3.25],f:[.75,1,1.5,2,2.5]},
+sdl:{m:[1.25,1.75,2.25,2.75,3.5],f:[.75,1,1.5,2,2.5]},
+rpl:{m:[1.25,1.75,2.25,3,3.75],f:[.75,1.25,1.75,2.25,3]},
+sld:{m:[.75,1.25,1.5,2.25,2.75],f:[.5,.75,1,1.5,2]},
+ddl:{m:[.2,.35,.55,.8,1.05],f:[.15,.3,.45,.65,.85]},
+gmn:{m:[.25,.75,1,1.5,2.25],f:[.25,.45,.7,1.05,1.4]},
+cpt:{m:[.25,.5,.75,1.25,1.75],f:[.15,.35,.65,1,1.45]},
+slc:{m:[.1,.3,.55,.95,1.35],f:[.05,.2,.45,.85,1.25]},
+bgb:{m:[.5,1,1.75,2.5,3.75],f:[.5,.75,1.5,2.25,3.25]},
+sca:{m:[.25,.75,1.25,1.75,2.5],f:[.25,.5,1,1.75,2.25]},
+lpc:{m:[1,1.5,2.5,3.75,5],f:[.5,1.25,2,3,4.25]},
+dca:{m:[.1,.25,.45,.75,1.1],f:[.1,.2,.35,.55,.8]}
+};
+// machines, cables and the Smith machine vary from gym to gym, so their ranks are marked rough
+const ROUGH=new Set("sm cp pec cfl msp tm row cg scr fp rev bc ssq lc le cr pd tpd lp llc clr mlr rpd cot sdm rgp sap crf ccb chc hsq bsq hlp cpt slc sca lpc".split(" "));
+const DUMB=new Set("dbp idb dsp lat dbr ham lte dcu ote gsq dfp ddb dfl idf arn upr kbk csd bdr drf idc con bss lun ddl dca".split(" "));
+
+// ---- XP and levels: earned by showing up, never by how much you lift ----
+// 100 for a workout plus 5 for each set done (up to 30 sets). It is worked out from the history, so past workouts count too.
+const xpOf=w=>{const n=Object.values((w&&w.sets)||{}).reduce((a,s)=>a+(Array.isArray(s)?s.length:0),0);return n?100+5*Math.min(30,n):0};
+const xpTotal=log=>(log||[]).reduce((a,w)=>a+xpOf(w),0);
+// level 2 takes 150 XP, and each level after that takes 50 more than the one before
+function levelOf(xp){let lvl=1,need=150,into=Math.max(0,Math.floor(+xp)||0);while(into>=need){into-=need;lvl++;need+=50}return {lvl,into,need}}
