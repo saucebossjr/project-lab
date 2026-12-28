@@ -34,13 +34,15 @@ async function run(w){
  ok(mono,"a higher ratio never gives a lower rank");
  ok(ev("rkName(1)")==="Bronze 5"&&ev("rkName(5)")==="Bronze 1"&&ev("rkName(36)")==="Champion","rank names");
  // ---------- fair-across-body-weights overall score ----------
- ok(ev("overallScore({chest:21,back:31})")===26,"overall score is the average of ranked groups");
+ ok(ev("overallScore({chest:21,back:31,quads:26,hams:26,biceps:26})")===26,"overall score is the average of ranked groups");
  ok(ev("overallScore({})")===null&&ev("overallScore(null)")===null,"no ranks means no score");
- ok(ev("overallScore({chest:'x',back:99,biceps:-4})")===36,"bad rank values are clamped or ignored");
- ok(ev("overallScore({chest:1})")<ev("overallScore({chest:36})"),"a higher rank gives a higher score");
+ ok(ev("overallScore({chest:'x',calves:-4,back:99,biceps:99,quads:99,hams:99,triceps:99})")===36,"bad rank values are clamped or ignored");
+ ok(ev("overallScore({chest:21,back:31,quads:26,hams:26})")===null,"four ranked muscles are not enough for an overall rank");
+ const five=n=>ev("overallScore({chest:"+n+",back:9,quads:9,hams:9,biceps:9})");
+ ok(five(1)<five(36),"a higher rank gives a higher score");
  ok(ev("JSON.stringify(overallScore.toString()).includes('bw')")===false,"the score never looks at body weight");
  // the board itself renders the fair table first, lowest rank last
- ev("players=[{id:'alex',name:'Alex',lifts:{},rk:{chest:21,back:31},log:[]},{id:'cal',name:'Cal',lifts:{},rk:{chest:6},log:[]}];S.me={name:'Tester',sex:'m',bw:'180'};renderBoard()");
+ ev("players=[{id:'alex',name:'Alex',lifts:{},rk:{chest:21,back:31,quads:26,hams:26,biceps:26},log:[]},{id:'cal',name:'Cal',lifts:{},rk:{chest:6,back:6,quads:6,hams:6,biceps:6},log:[]}];S.me={name:'Tester',sex:'m',bw:'180'};renderBoard()");
  const bt=ev("document.querySelector('#v-board').textContent");
  ok(/Overall rank \(fair across body weights\)/.test(bt)&&bt.indexOf("1. Alex")>=0&&bt.indexOf("2. Cal")>bt.indexOf("1. Alex"),"the board shows the fair overall rank, best player first");
  ok(/raw pounds, not adjusted for body weight/.test(bt),"the pounds table says it is not adjusted for body weight");
@@ -68,14 +70,44 @@ async function run(w){
  ok(ev("JSON.stringify(S.log[0].sets)")===L0&&ev("S.log.length")===1,"editing keeps every set of a swapped workout");
  D.querySelectorAll("#sheet").forEach(x=>x.remove());D.querySelector("#rankup").hidden=true;
  // ---------- rank per exercise ----------
- const bad2=ev(`(()=>{const out=[];for(const bw of [110,180,260])for(const sex of ["m","f"]){S.me.bw=bw;S.me.sex=sex;for(const id in CAT){if(!stdOf(id))continue;
+ const bad2=ev(`(()=>{const out=[];for(const bw of [110,180,260])for(const sex of ["m","f"]){S.me.bw=bw;S.me.sex=sex;for(const id in CAT){if(!stdOf(id)||REPS.has(id))continue;
   for(const reps of ["5","8-12","16-19"])for(const base of [0,20,95,300]){S.log=base?[{date:"x",day:"A",sets:{[id]:[{w:base,r:5}]}}]:[];S.last=base?{[id]:[{w:base,r:5}]}:{};
    const t=rankTarget(id,reps);if(!t.to)continue;const inc=STEP[id]==2.5?2.5:5,hit=(w,r)=>rankAt(id,e1({w,r}));
    if(hit(t.w,t.reps)!=t.to||t.to<=t.now||(t.w>inc&&hit(t.w-inc,t.reps)>(t.now||5))||(t.lastReps&&hit(t.last,t.lastReps)<=(t.now||5)))out.push([id,bw,sex,reps,base].join("/"))}}}return out.slice(0,5).join()})()`);
  ok(bad2==="","doing the shown weight and reps always ranks up, and one step lighter does not ("+bad2+")");
- ok(ev("Object.keys(CAT).filter(id=>!stdOf(id)).join()")==="pu,psh,sle,ssy,spl,hol,bph,pl".split(",").sort((a,b)=>ev("Object.keys(CAT)").indexOf(a)-ev("Object.keys(CAT)").indexOf(b)).join(),"only bodyweight and hold exercises (and one-leg extension) have no rank");
+ ok(ev("Object.keys(CAT).filter(id=>!stdOf(id)).join()")==="apu,sle,ssy,spl,hol,bph,pl".split(",").sort((a,b)=>ev("Object.keys(CAT)").indexOf(a)-ev("Object.keys(CAT)").indexOf(b)).join(),"only assisted pull-ups, holds, sissy squats and one-leg extensions have no rank");
  ev("S.me={name:'Tester',sex:'m',bw:''};S.log=[];S.last={};render()");
  ok(/Add your weight/.test(D.querySelector("#list").textContent),"no body weight: asks for it instead of guessing");
+ // ---------- muscle ranks from the two best exercises ----------
+ ok(ev("Object.keys(CAT).filter(id=>stdOf(id)&&!groupOf(id)).join()")===""&&ev("GROUPS.every(g=>COUNTS[g[0]].length>1&&g[2].every(l=>COUNTS[g[0]].includes(l[0])))"),"every ranked exercise counts toward one muscle, calves included");
+ ok(ev("['dl','rpl','cgb','fp','sm','cp','psh','pu','cr'].map(groupOf).join()")==="hams,back,triceps,shoulders,chest,chest,chest,back,calves","exercises count toward the right muscle");
+ const log=l=>ev("S.me={name:'Tester',sex:'m',bw:'180'};players=[];S.last={};S.log="+JSON.stringify(l));
+ const wo=(sets,x)=>({date:"x",day:"A",sets,...x});
+ log([wo({bp:[{w:"225",r:"1"}]})]);ok(ev("rankMap().chest")===21,"one exercise: the muscle gets that rank");
+ log([wo({bp:[{w:"225",r:"1"}],psh:[{w:"",r:"15"}]})]);ok(ev("rankMap().chest")===16,"two exercises: the average of Diamond 5 and Gold 5 is Platinum 5");
+ log([wo({bp:[{w:"225",r:"1"}],psh:[{w:"",r:"15"}],dfl:[{w:"5",r:"1"}]})]);ok(ev("rankMap().chest")===16,"a weak third exercise never lowers the rank");
+ const nx=ev(`(()=>{const out=[],b=S.log;for(const r of [1,8,15,30,50,85])for(const w of [60,160,225,300,360]){S.log=[{date:"x",day:"A",sets:{bp:[{w,r:1}],sm:[{w:w*.8,r:1}],psh:[{w:"",r}]}}];const g=GROUPS[0],t=topTwo(g),n=avgRank(t),x=groupNext(t);if(!x){if(n<36)out.push(w+"/"+r);continue}
+  const v=Math.ceil(x.need-1e-9);S.log.push({date:"y",day:"A",sets:{[x.id]:[REPS.has(x.id)?{w:"",r:v}:{w:v,r:1}]}});if(rankMap().chest<=n&&t[0].n+t[1].n<70)out.push(w+"/"+r)}S.log=b;return out.join()})()`);
+ ok(nx==="","hitting the shown goal raises the muscle's rank ("+nx+")");
+ // ---------- push-ups and pull-ups by reps ----------
+ log([wo({psh:[{w:"",r:"15"}],pu:[{w:"",r:"5"}]})]);ok(ev("rkName(exRanks(['psh']).psh)+rkName(exRanks(['pu']).pu)")==="Gold 5Gold 5","15 push-ups and 5 pull-ups are Gold");
+ log([wo({psh:[{w:"",r:"85"}],pu:[{w:"60",r:"12"}]})]);ok(ev("exRanks(['psh']).psh")===36&&ev("exRanks(['pu']).pu")===0,"push-ups count past 12 reps, and old pull-ups with a weight are not ranked");
+ ok(ev("['m','f'].every(s=>{S.me.sex=s;return ['psh','pu'].every(id=>{for(let r=1;r<100;r++){S.log=[{date:'x',day:'A',sets:{[id]:[{w:'',r}]}}];const t=rankTarget(id,'8');if(t.to&&(rankAt(id,t.reps)!=t.to||t.to<=t.now||(t.now&&rankAt(id,t.reps-1)>t.now)))return false}return true})})"),"rep targets always rank up, with no wasted reps");
+ ok(ev("nudge('apu','8-12',[{w:'60',r:'12'}])")===null,"assisted pull-ups never say to add weight");
+ // ---------- body weight on the day ----------
+ log([wo({bp:[{w:"225",r:"1"}]},{bw:180})]);ev("S.me.bw='220'");ok(ev("exRanks(['bp']).bp")===21,"gaining weight later does not lower an old lift's rank");
+ log([wo({bp:[{w:"225",r:"1"}]},{bw:180})]);ev("S.me.bw='150';players=[{id:'tester',name:'Tester',lifts:{bp:{best:{w:'225',r:'1'}}},rk:{},log:[]}]");ok(ev("exRanks(['bp']).bp")===21,"losing weight later does not raise it either");
+ ev("players=[];S.me.bw='180';S.log=[];S.draft={bp:[{w:'100',r:'5',ok:true}]};S.plan='full3';S.day=Object.keys(PLANS.full3.days).find(d=>exs('full3',d).some(e=>e[0]=='bp'))||'A';S.draft={[exs('full3',S.day)[0][0]]:[{w:'100',r:'5',ok:true}]};S.editing=null;render()");
+ D.querySelector("#finish").click();[...D.querySelectorAll("#sheet button")].find(b=>b.textContent==="Save Workout").click();
+ ok(ev("S.log[0].bw")===180&&!ev("JSON.stringify(myStats())").includes("bw"),"a workout remembers my weight, and it is left out of what syncs");
+ D.querySelectorAll("#sheet").forEach(x=>x.remove());D.querySelector("#rankup").hidden=true;
+ log([wo({bp:[{w:"225",r:"1"}],psh:[{w:"",r:"15"}]})]);ev("renderRanks();renderBoard()");
+ ok(/Barbell bench press: Diamond 5.*Push-up: Gold 5, 15 reps.*Platinum 4 when Push-up reaches \d+ reps in one set/.test(D.querySelector("#v-ranks").textContent),"the Ranks screen shows both exercises and the next goal");
+ ev("players=[{id:'alex',name:'Alex',lifts:{},rk:{chest:21,back:31,quads:9},log:[]}];renderBoard()");
+ ok(/Alex3 of 5 muscles ranked/.test(D.querySelector("#v-board").textContent),"the board says how many muscles are still needed");
+ const gid=[...D.querySelectorAll("linearGradient")].map(x=>x.id);
+ ok(gid.length>1&&new Set(gid).size===gid.length,"every badge has its own color fill, so none turn black");
+ ev("players=[]");
  // ---------- XP and levels ----------
  ok(ev("xpOf({sets:{sq:[{w:'500',r:'5'}]}})")===ev("xpOf({sets:{lat:[{w:'5',r:'5'}]}})"),"XP ignores how heavy the lift is");
  ok(ev("levelOf(0).lvl")===1&&ev("levelOf(149).lvl")===1&&ev("levelOf(150).lvl")===2&&ev("levelOf(350).lvl")===3&&ev("levelOf(-5).lvl")===1&&ev("levelOf('x').lvl")===1,"level cutoffs");
