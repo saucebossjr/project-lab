@@ -6,9 +6,14 @@ const rkTier=v=>Math.min(7,Math.floor((v-1)/5));
 const rkDiv=v=>rkTier(v)==7?0:5-((v-1)%5);
 const rkName=v=>!v?"Unranked":RT[rkTier(v)]+(rkTier(v)==7?"":" "+rkDiv(v));
 
-// Strength Level's five standards (Beginner to Elite, as multiples of bodyweight) set the tier starts.
-// Diamond starts at Elite. Master, Grandmaster and Champion start 10%, 20% and 35% above Elite.
-const rkBounds=c=>[c[0],c[1],c[2],c[3],c[4],c[4]*1.1,c[4]*1.2,c[4]*1.35];
+// Where each tier starts, set for natural lifters. c is Strength Level's Beginner, Novice, Intermediate, Advanced, Elite.
+// Those come from people who log their lifts, who are stronger than most gym-goers, so Diamond starts at their Intermediate
+// and Master at their Advanced. Champion starts just under Elite, which is close to the top 10% of drug-tested
+// powerlifters aged 18-35 (van den Hoek 2024: men bench 1.95, squat 2.83, deadlift 3.25 times body weight).
+const rkBounds=c=>{const at=(i,f)=>c[i]+f*(c[i+1]-c[i]);return [c[0]*.6,at(0,.3),at(0,.7),at(1,.2),c[2],c[3],at(3,.4),at(3,.9)]};
+// Strength grows slower than body weight (about weight to the 2/3 power), so standards are read at a 180 lb man or a 140 lb woman
+// and scaled from there. This is the weight to multiply a standard by.
+const rkBody=(bw,sex)=>{const ref=sex=="f"?140:180;return ref*Math.pow(bw/ref,2/3)};
 function rkFromRatio(r,c){
  if(!(r>0))return 0;
  const b=rkBounds(c);
@@ -16,7 +21,7 @@ function rkFromRatio(r,c){
  if(r<b[0])return 1;
  let t=0;for(let i=0;i<7;i++)if(r>=b[i])t=i;
  return t*5+Math.min(4,Math.floor((r-b[t])/(b[t+1]-b[t])*5))+1}
-// the bodyweight multiple needed for the next division
+// the multiple of rkBody needed for the next division
 function rkNextRatio(v,c){
  if(v>=36)return null;
  const b=rkBounds(c),p=v-1,t=Math.floor(p/5),d=p%5;

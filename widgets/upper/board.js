@@ -1,6 +1,6 @@
 // Leaderboard, 1v1 and ranks. Body weight stays in localStorage and is never shared.
 const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine",sq:"Barbell squat",rdl:"Romanian deadlift",lp:"Leg press",bp:"Barbell bench",dbp:"Dumbbell bench",ohp:"Overhead press",brow:"Barbell row",dl:"Deadlift"};
-// One-rep max as a multiple of body weight: the five numbers are the Beginner to Elite cutoffs.
+// One-rep max as a multiple of body weight: the five numbers are Beginner to Elite. rkBounds in ranks.js turns them into tiers.
 // Source: strengthlevel.com standards pages ("Bodyweight Ratio" tables, whole community), read 2026-12-11 and 2026-12-12.
 // Dumbbell lifts are per dumbbell. A group's rank is the best tier across the lifts listed for it.
 // Calf raises and the machine presses have no weight standard yet, so they are tracked but not ranked. The pushdown number is for any pushdown stack, so it is marked rough.
@@ -38,7 +38,7 @@ function overallScore(rk){
 function bestOf(g,lifts){
  const me=S.me||{},bw=+me.bw,ok=bw>0&&me.sex;let best={n:0,l:null,max:0};
  for(const l of g[2]){const max=e1(lifts[l[0]]&&lifts[l[0]].best);if(!max)continue;
-  const n=ok?rkFromRatio(max/bw,l[2][me.sex]):0;
+  const n=ok?rkFromRatio(max/rkBody(bw,me.sex),l[2][me.sex]):0;
   if(!best.l||n>best.n||(n==best.n&&max>best.max))best={n,l,max}}
  return best}
 function rankOf(g,lifts){return bestOf(g,lifts).n}
@@ -64,7 +64,7 @@ const canRank=()=>+(S.me||{}).bw>0&&!!S.me.sex;
 function exBest(id){
  const pub=(players||[]).find(p=>p.id==slug((S.me||{}).name||""));
  return e1(topSet([...S.log.map(w=>topSet(w.sets[id])),pub&&pub.lifts[id]&&pub.lifts[id].best].filter(Boolean)))}
-const rankAt=(id,max)=>{const c=stdOf(id);return c&&canRank()?rkFromRatio(max/S.me.bw,c[S.me.sex]):0};
+const rankAt=(id,max)=>{const c=stdOf(id);return c&&canRank()?rkFromRatio(max/rkBody(+S.me.bw,S.me.sex),c[S.me.sex]):0};
 const exRanks=ids=>Object.fromEntries(ids.map(id=>[id,rankAt(id,exBest(id))]));
 const exRankUps=(a,b)=>Object.keys(b).filter(id=>b[id]>(a[id]||0)).map(id=>({k:id,label:CAT[id]||exName(id),from:a[id]||0,to:b[id],tierUp:a[id]>0&&rkTier(b[id])>rkTier(a[id])}));
 // the lightest weight that ranks up at the plan's rep count, and the reps that would do it at the last weight used
@@ -72,7 +72,7 @@ function rankTarget(id,range){
  const c=stdOf(id);if(!c||!canRank())return null;
  const now=rankAt(id,exBest(id)),goal=now||5; // not ranked yet: aim for the first tier up
  if(now>=36)return {now};
- const reps=parseInt(range)||8,inc=STEP[id]==2.5?2.5:5,need=rkNextRatio(goal,c[S.me.sex])*S.me.bw;
+ const reps=parseInt(range)||8,inc=STEP[id]==2.5?2.5:5,need=rkNextRatio(goal,c[S.me.sex])*rkBody(+S.me.bw,S.me.sex);
  let w=Math.max(inc,Math.floor(need/(e1({w:100,r:reps})/100)/inc)*inc);
  while(rankAt(id,e1({w,r:reps}))<=goal&&w<2000)w+=inc;
  const last=Math.max(0,...(S.last[id]||[]).map(s=>+s.w||0));let r=0;
@@ -186,10 +186,10 @@ function renderRanks(){
   c.append(rankChip(n));
   if(b.l)c.append(el("p","cue",b.l[1]+(b.l[3]?" (rough: machines differ)":"")+", est. max "+Math.round(b.max)+" lb"));
   else c.append(el("p","cue",g[2].length?"Counts: "+g[2].map(l=>l[1]).join(", ")+". Finish a workout with one of these.":(g[3]||"")));
-  if(b.l&&n&&n<36){const need=rkNextRatio(n,b.l[2][S.me.sex]);if(need)c.append(el("p","last",rkName(n+1)+" at about "+Math.ceil(need*S.me.bw)+" lb"))}
+  if(b.l&&n&&n<36){const need=rkNextRatio(n,b.l[2][S.me.sex]);if(need)c.append(el("p","last",rkName(n+1)+" at about "+Math.ceil(need*rkBody(+S.me.bw,S.me.sex))+" lb"))}
   if(b.l&&g[2].length>1)c.append(el("p","cue","Also counts: "+g[2].filter(l=>l!=b.l).map(l=>l[1]).join(", ")));
   box.append(c)}
- box.append(el("p","sub","Tiers start at the Strength Level standards: Bronze at Beginner up to Diamond at Elite, then Master, Grandmaster and Champion for lifting beyond it."))}
+ box.append(el("p","sub","Ranks are set for natural lifters and adjusted for your body weight. Diamond is already strong for a regular gym-goer. Champion is close to the top 10% of drug-tested powerlifters."))}
 
 // ---- encryption: AES-256-GCM. The key is built into the app, so there is nothing to type. ----
 // The source is public, so this keeps the data files unreadable on GitHub but is not secret from anyone who reads this file.
