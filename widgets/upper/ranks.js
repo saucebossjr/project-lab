@@ -10,17 +10,18 @@ const rkName=v=>!v?"Unranked":RT[rkTier(v)]+(rkTier(v)==7?"":" "+rkDiv(v));
 // Those come from people who log their lifts, who are stronger than most gym-goers, so Diamond starts at their Intermediate
 // and Master at their Advanced. Champion starts just under Elite, which is close to the top 10% of drug-tested
 // powerlifters aged 18-35 (van den Hoek 2024: men bench 1.95, squat 2.83, deadlift 3.25 times body weight).
-const rkBounds=c=>{const at=(i,f)=>c[i]+f*(c[i+1]-c[i]);return [c[0]*.6,at(0,.3),at(0,.7),at(1,.2),c[2],c[3],at(3,.4),at(3,.9)]};
+// Rep-ranked exercises list their eight tier starts directly.
+const rkBounds=c=>{if(c.length==8)return c;const at=(i,f)=>c[i]+f*(c[i+1]-c[i]);return [c[0]*.6,at(0,.3),at(0,.7),at(1,.2),c[2],c[3],at(3,.4),at(3,.9)]};
 // Strength grows slower than body weight (about weight to the 2/3 power), so standards are read at a 180 lb man or a 140 lb woman
 // and scaled from there. This is the weight to multiply a standard by.
 const rkBody=(bw,sex)=>{const ref=sex=="f"?140:180;return ref*Math.pow(bw/ref,2/3)};
 function rkFromRatio(r,c){
  if(!(r>0))return 0;
- const b=rkBounds(c);
+ const b=rkBounds(c);r+=1e-9; // landing exactly on a line counts, despite rounding
  if(r>=b[7])return 36;
  if(r<b[0])return 1;
  let t=0;for(let i=0;i<7;i++)if(r>=b[i])t=i;
- return t*5+Math.min(4,Math.floor((r-b[t])/(b[t+1]-b[t])*5))+1}
+ return t*5+Math.min(4,Math.floor((r-b[t])/(b[t+1]-b[t])*5+1e-9))+1}
 // the multiple of rkBody needed for the next division
 function rkNextRatio(v,c){
  if(v>=36)return null;
@@ -31,7 +32,7 @@ function rkNextRatio(v,c){
 function rkIcon(v,size){
  size=size||40;
  if(!v)return `<svg width="${size}" height="${size}" viewBox="-12 -4 88 72" aria-hidden="true"><path d="M32 6 L54 13 V34 C54 47 44 56 32 60 C20 56 10 47 10 34 V13 Z" fill="#2a2f38" stroke="#3b4350" stroke-width="2.5"/></svg>`;
- const t=rkTier(v),d=rkDiv(v),c=RCOL[t],id="rg"+t;
+ const t=rkTier(v),d=rkDiv(v),c=RCOL[t],id="rg"+(rkIcon.n=(rkIcon.n||0)+1); // a fresh id each time: sharing one with a badge on a hidden screen turns this one black
  const wing=(m,n)=>{const f=`transform="translate(32 0) scale(${m} 1) translate(-32 0)"`;let s="";
   for(let i=0;i<n;i++){const y=14+i*8,l=22+(n-i)*3;s+=`<path ${f} d="M12 ${y} L${12-l/2} ${y-6} L${12-l/2+3} ${y+3} L${12-l/2+1} ${y+3} L${12-l/2+5} ${y+11} L12 ${y+9} Z" fill="url(#${id})" stroke="#0e1013" stroke-opacity=".55" stroke-width="1.2"/>`}return s};
  let o="";
@@ -156,8 +157,12 @@ slc:{m:[.1,.3,.55,.95,1.35],f:[.05,.2,.45,.85,1.25]},
 bgb:{m:[.5,1,1.75,2.5,3.75],f:[.5,.75,1.5,2.25,3.25]},
 sca:{m:[.25,.75,1.25,1.75,2.5],f:[.25,.5,1,1.75,2.25]},
 lpc:{m:[1,1.5,2.5,3.75,5],f:[.5,1.25,2,3,4.25]},
-dca:{m:[.1,.25,.45,.75,1.1],f:[.1,.2,.35,.55,.8]}
+dca:{m:[.1,.25,.45,.75,1.1],f:[.1,.2,.35,.55,.8]},
+// ranked by reps in one set: Bronze to Champion starts, from Strength Level's rep tables with the same spacing as the weights
+psh:{m:[1,9,15,23,39,62,72,85],f:[1,2,5,9,18,31,37,45]},
+pu:{m:[1,2,5,8,13,21,25,29],f:[0,1,2,3,6,12,15,18]}
 };
+const REPS=new Set(["psh","pu"]);
 // machines, cables and the Smith machine vary from gym to gym, so their ranks are marked rough
 const ROUGH=new Set("sm cp pec cfl msp tm row cg scr fp rev bc ssq lc le cr pd tpd lp llc clr mlr rpd cot sdm rgp sap crf ccb chc hsq bsq hlp cpt slc sca lpc".split(" "));
 const DUMB=new Set("dbp idb dsp lat dbr ham lte dcu ote gsq dfp ddb dfl idf arn upr kbk csd bdr drf idc con bss lun ddl dca".split(" "));

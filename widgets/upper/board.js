@@ -2,8 +2,8 @@
 const LIFTS={sm:"Smith bench",cp:"Chest press",idb:"Incline DB press",pd:"Lat pulldown",row:"Chest-supported row",bc:"Curl machine",sq:"Barbell squat",rdl:"Romanian deadlift",lp:"Leg press",bp:"Barbell bench",dbp:"Dumbbell bench",ohp:"Overhead press",brow:"Barbell row",dl:"Deadlift"};
 // One-rep max as a multiple of body weight: the five numbers are Beginner to Elite. rkBounds in ranks.js turns them into tiers.
 // Source: strengthlevel.com standards pages ("Bodyweight Ratio" tables, whole community), read 2026-12-11 and 2026-12-12.
-// Dumbbell lifts are per dumbbell. A group's rank is the best tier across the lifts listed for it.
-// Calf raises and the machine presses have no weight standard yet, so they are tracked but not ranked. The pushdown number is for any pushdown stack, so it is marked rough.
+// Dumbbell lifts are per dumbbell. The lifts listed here hold their standards. Every other ranked exercise (STD in ranks.js) counts toward its main muscle too.
+// The pushdown number is for any pushdown stack, so it is marked rough.
 // each group: [key, label, [[lift id, name, {m:[...],f:[...]}, rough?], ...], note]
 const GROUPS=[
 ["chest","Chest",[["bp","Barbell bench press",{m:[.5,1,1.25,1.5,2],f:[.3,.5,.75,1.1,1.45]}],["dbp","Dumbbell bench press",{m:[.2,.35,.5,.7,.9],f:[.1,.2,.3,.45,.6]}],["idb","Incline DB press",{m:[.25,.35,.5,.65,.85],f:[.1,.2,.3,.45,.55]}]]],
@@ -13,8 +13,14 @@ const GROUPS=[
 ["triceps","Triceps",[["tpd","Triceps pushdown",{m:[.25,.45,.7,1.05,1.4],f:[.15,.25,.45,.7,.95]},true],["lte","Lying DB triceps extension",{m:[.05,.15,.25,.4,.55],f:[.05,.1,.2,.3,.4]}]]],
 ["quads","Quads",[["sq","Barbell squat",{m:[.75,1.25,1.75,2.25,2.75],f:[.5,.75,1.25,1.75,2.25]}],["lp","Leg press",{m:[1.25,2,2.75,4,5.25],f:[.75,1.5,2.25,3.25,4.5]},true]]],
 ["hams","Hamstrings + glutes",[["dl","Deadlift",{m:[1,1.5,2,2.5,3.25],f:[.75,1,1.5,2,2.5]}],["rdl","Romanian deadlift",{m:[.75,1,1.5,2,2.75],f:[.5,.75,1,1.5,2]}],["ht","Hip thrust",{m:[.5,1.25,1.75,2.75,3.75],f:[.5,1,1.75,2.5,3.25]}],["llc","Lying leg curl",{m:[.25,.5,.75,1.25,1.5],f:[.25,.4,.6,.85,1.1]}]]],
-["calves","Calves",[],"Calf raises are tracked but not ranked yet. The source only has bodyweight rep standards."]];
-const SHARED=[...new Set([...Object.keys(LIFTS),...GROUPS.flatMap(g=>g[2].map(l=>l[0]))])];
+["calves","Calves",[]]];
+const stdOf=id=>{for(const g of GROUPS)for(const l of g[2])if(l[0]==id)return l[2];return STD[id]||null};
+// the one muscle group an exercise counts toward: the first main muscle in MUS
+function groupOf(id){
+ const m=(MUS[id]||"").split(" · ")[0].split(",")[0].toLowerCase();
+ return /chest/.test(m)?"chest":/delt|shoulder/.test(m)?"shoulders":/back|lat/.test(m)?"back":/bicep/.test(m)?"biceps":/tricep/.test(m)?"triceps":/quad/.test(m)?"quads":/hamstring|glute/.test(m)?"hams":/calves/.test(m)?"calves":""}
+const COUNTS={};for(const id in CAT)if(stdOf(id)&&groupOf(id))(COUNTS[groupOf(id)]=COUNTS[groupOf(id)]||[]).push(id);
+const SHARED=[...new Set([...Object.keys(LIFTS),...Object.values(COUNTS).flat().filter(id=>!REPS.has(id))])];
 
 // Epley estimate, reps capped at 12
 const e1=s=>{const w=+(s&&s.w),r=Math.min(Math.floor(+(s&&s.r)),12);return w>0&&w<2000&&r>0?(r==1?w:w*(1+r/30)):0};
@@ -31,18 +37,22 @@ function mine(){
  return out}
 // One score that is fair across body weights: the average rank value over the muscle groups someone is ranked in.
 // It only uses rank values (already shared), never body weight or raw ratios, so nobody can work out anyone's weight from it.
+// It takes at least 5 of the 8 muscle groups, so nobody tops the board on one lift.
+const NEED=5;
+const ranked=rk=>GROUPS.map(g=>Math.min(36,Math.max(0,Math.floor(+(rk||{})[g[0]])||0))).filter(x=>x>0);
 function overallScore(rk){
- rk=rk||{};const v=GROUPS.map(g=>Math.min(36,Math.max(0,Math.floor(+rk[g[0]])||0))).filter(x=>x>0);
- return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
-// the lift in this group that gives the best tier (ties go to the heavier lift)
-function bestOf(g,lifts){
- const me=S.me||{},bw=+me.bw,ok=bw>0&&me.sex;let best={n:0,l:null,max:0};
- for(const l of g[2]){const max=e1(lifts[l[0]]&&lifts[l[0]].best);if(!max)continue;
-  const n=ok?rkFromRatio(max/rkBody(bw,me.sex),l[2][me.sex]):0;
-  if(!best.l||n>best.n||(n==best.n&&max>best.max))best={n,l,max}}
- return best}
-function rankOf(g,lifts){return bestOf(g,lifts).n}
-function rankMap(lifts){const out={};lifts=lifts||mine();for(const g of GROUPS){const n=rankOf(g,lifts);if(n)out[g[0]]=n}return out}
+ const v=ranked(rk);
+ return v.length>=NEED?v.reduce((a,b)=>a+b,0)/v.length:null}
+// A group's rank averages its two best-ranked exercises, rounded down, or is just the one if only one is ranked.
+function topTwo(g){
+ return (COUNTS[g[0]]||[]).map(id=>{const b=exBest(id);return {id,...b,n:exRankOf(id,b.ratio)}}).filter(x=>x.n).sort((a,b)=>b.n-a.n||b.max-a.max).slice(0,2)}
+const avgRank=t=>t.length?Math.floor(t.reduce((a,x)=>a+x.n,0)/t.length):0;
+function rankMap(){const out={};for(const g of GROUPS){const n=avgRank(topTwo(g));if(n)out[g[0]]=n}return out}
+// what raises a group's rank: the lower of the two exercises has to reach this rank
+function groupNext(t){
+ const n=avgRank(t);if(!n||n>=36)return null;
+ const low=t[t.length-1],to=t.length==1?n+1:Math.min(36,2*(n+1)-t[0].n);
+ return {id:low.id,to,need:rkNextRatio(to-1,stdOf(low.id)[S.me.sex])*(REPS.has(low.id)?1:rkBody(+S.me.bw,S.me.sex))}}
 // groups whose rank went up between two rank maps (a first rank counts as a placement)
 function rankUps(before,after){const out=[];for(const g of GROUPS){const a=before[g[0]]||0,b=after[g[0]]||0;if(b>a)out.push({k:g[0],label:g[1],from:a,to:b,tierUp:a>0&&rkTier(b)>rkTier(a)})}return out}
 function showRankUp(ups,pr){
@@ -59,19 +69,30 @@ function showRankUp(ups,pr){
  $("#ru-ok").onclick=()=>{$("#rankup").hidden=true};
  $("#rankup").hidden=false}
 // ---- the rank of a single exercise, and what it takes to move up at my body weight ----
-const stdOf=id=>{for(const g of GROUPS)for(const l of g[2])if(l[0]==id)return l[2];return STD[id]||null};
 const canRank=()=>+(S.me||{}).bw>0&&!!S.me.sex;
+// What a set scores: reps for push-ups and pull-ups, otherwise the estimated max. A pull-up set with a weight entered may be
+// an old assisted one, so it isn't ranked.
+const setMax=(id,s)=>REPS.has(id)?(id=="pu"&&+(s&&s.w)>0?0:Math.min(200,Math.max(0,Math.floor(+(s&&s.r))||0))):e1(s);
+const setRatio=(id,s,bw)=>setMax(id,s)/(REPS.has(id)?1:rkBody(bw,S.me.sex));
+// my best set ever for an exercise, each one judged by what I weighed that day (today's weight if that wasn't saved)
 function exBest(id){
- const pub=(players||[]).find(p=>p.id==slug((S.me||{}).name||""));
- return e1(topSet([...S.log.map(w=>topSet(w.sets[id])),pub&&pub.lifts[id]&&pub.lifts[id].best].filter(Boolean)))}
-const rankAt=(id,max)=>{const c=stdOf(id);return c&&canRank()?rkFromRatio(max/rkBody(+S.me.bw,S.me.sex),c[S.me.sex]):0};
-const exRanks=ids=>Object.fromEntries(ids.map(id=>[id,rankAt(id,exBest(id))]));
+ let best={max:0,ratio:0},top=0;if(!canRank())return best;
+ const add=(s,bw)=>{const max=setMax(id,s),ratio=setRatio(id,s,bw);top=Math.max(top,max);if(ratio>best.ratio)best={max,ratio}};
+ for(const w of S.log)for(const s of w.sets[id]||[])add(s,+w.bw>0?+w.bw:+S.me.bw);
+ // a best saved on GitHub only matters if this phone doesn't have it
+ const pub=(players||[]).find(p=>p.id==slug((S.me||{}).name||"")),p=pub&&pub.lifts[id]&&pub.lifts[id].best;
+ if(p&&!REPS.has(id)&&e1(p)>top+1e-9)add(p,+S.me.bw);
+ return best}
+const exRankOf=(id,ratio)=>{const c=stdOf(id);return c&&canRank()?rkFromRatio(ratio,c[S.me.sex]):0};
+const rankAt=(id,max)=>canRank()?exRankOf(id,REPS.has(id)?max:max/rkBody(+S.me.bw,S.me.sex)):0; // at today's weight
+const exRanks=ids=>Object.fromEntries(ids.map(id=>[id,exRankOf(id,exBest(id).ratio)]));
 const exRankUps=(a,b)=>Object.keys(b).filter(id=>b[id]>(a[id]||0)).map(id=>({k:id,label:CAT[id]||exName(id),from:a[id]||0,to:b[id],tierUp:a[id]>0&&rkTier(b[id])>rkTier(a[id])}));
 // the lightest weight that ranks up at the plan's rep count, and the reps that would do it at the last weight used
 function rankTarget(id,range){
  const c=stdOf(id);if(!c||!canRank())return null;
- const now=rankAt(id,exBest(id)),goal=now||5; // not ranked yet: aim for the first tier up
+ const now=exRankOf(id,exBest(id).ratio),goal=now||5; // not ranked yet: aim for the first tier up
  if(now>=36)return {now};
+ if(REPS.has(id)){let r=1;while(rankAt(id,r)<=goal)r++;return {now,to:rankAt(id,r),w:0,reps:r,last:0,lastReps:0}}
  const reps=parseInt(range)||8,inc=STEP[id]==2.5?2.5:5,need=rkNextRatio(goal,c[S.me.sex])*rkBody(+S.me.bw,S.me.sex);
  let w=Math.max(inc,Math.floor(need/(e1({w:100,r:reps})/100)/inc)*inc);
  while(rankAt(id,e1({w,r:reps}))<=goal&&w<2000)w+=inc;
@@ -83,7 +104,7 @@ function exRank(id,range){
  if(!stdOf(id)){c.append(el("span","cue","No strength standard for this one, so it has no rank. It still earns XP."));return c}
  if(!canRank()){const b=el("button",null,"Add your weight to see your rank");b.onclick=openSettings;c.append(b);return c}
  const t=rankTarget(id,range),lb=w=>w+" lb"+(DUMB.has(id)?" dumbbell":"");
- c.append(rankChip(t.now),el("span",null,t.to?lb(t.w)+" x "+t.reps+(t.lastReps?" or "+lb(t.last)+" x "+t.lastReps:"")+" for "+rkName(t.to)+(ROUGH.has(id)?" (rough, machines differ)":""):"Top rank reached."));
+ c.append(rankChip(t.now),el("span",null,t.to?(REPS.has(id)?t.reps+" rep"+(t.reps==1?"":"s")+" in one set"+(id=="pu"?", lb left blank,":""):lb(t.w)+" x "+t.reps)+(t.lastReps?" or "+lb(t.last)+" x "+t.lastReps:"")+" for "+rkName(t.to)+(ROUGH.has(id)?" (rough, machines differ)":""):"Top rank reached."));
  return c}
 // my level and the bar to the next one
 function levelBox(log){
@@ -180,16 +201,16 @@ function renderRanks(){
  const box=$("#v-ranks");box.textContent="";S.me=S.me||{name:"",sex:"",bw:""};
  if(!(+S.me.bw>0&&S.me.sex)){const set=card("Add your weight");set.append(el("p","cue","Ranks compare your lifts to your bodyweight."));const g=el("button","done-btn","Open Settings");g.onclick=openSettings;set.append(g);box.append(set)}
  const lv=card();lv.append(levelBox(S.log),el("p","cue","Every workout earns 100 XP plus 5 for each set, however heavy you lift."));box.append(lv);
- const lifts=mine();
+ const show=(id,v)=>REPS.has(id)?Math.ceil(v-1e-9)+" reps in one set":"est. max "+Math.ceil(v-1e-9)+" lb"+(DUMB.has(id)?" per dumbbell":"");
  for(const g of GROUPS){
-  const b=bestOf(g,lifts),n=b.n,c=card(g[1]);
+  const t=topTwo(g),n=avgRank(t),x=groupNext(t),c=card(g[1]),ids=COUNTS[g[0]]||[];
   c.append(rankChip(n));
-  if(b.l)c.append(el("p","cue",b.l[1]+(b.l[3]?" (rough: machines differ)":"")+", est. max "+Math.round(b.max)+" lb"));
-  else c.append(el("p","cue",g[2].length?"Counts: "+g[2].map(l=>l[1]).join(", ")+". Finish a workout with one of these.":(g[3]||"")));
-  if(b.l&&n&&n<36){const need=rkNextRatio(n,b.l[2][S.me.sex]);if(need)c.append(el("p","last",rkName(n+1)+" at about "+Math.ceil(need*rkBody(+S.me.bw,S.me.sex))+" lb"))}
-  if(b.l&&g[2].length>1)c.append(el("p","cue","Also counts: "+g[2].filter(l=>l!=b.l).map(l=>l[1]).join(", ")));
+  for(const b of t)c.append(el("p","cue",CAT[b.id]+": "+rkName(b.n)+", "+(REPS.has(b.id)?b.max+" reps":"est. max "+Math.round(b.max)+" lb")+(ROUGH.has(b.id)?" (rough: machines differ)":"")));
+  if(!t.length)c.append(el("p","cue","Finish a workout with any of these to get ranked."));
+  if(x)c.append(el("p","last",rkName(n+1)+" when "+CAT[x.id]+" reaches "+show(x.id,x.need)));
+  const more=el("details");more.append(el("summary",null,"All "+ids.length+" exercises that count"),el("p","cue",ids.map(i=>CAT[i]).join(", ")));c.append(more);
   box.append(c)}
- box.append(el("p","sub","Ranks are set for natural lifters and adjusted for your body weight. Diamond is already strong for a regular gym-goer. Champion is close to the top 10% of drug-tested powerlifters."))}
+ box.append(el("p","sub","Each muscle's rank is the average of your two best-ranked exercises for it. Ranks are set for natural lifters and adjusted for what you weighed that day. Diamond is already strong for a regular gym-goer. Champion is close to the top 10% of drug-tested powerlifters."))}
 
 // ---- encryption: AES-256-GCM. The key is built into the app, so there is nothing to type. ----
 // The source is public, so this keeps the data files unreadable on GitHub but is not secret from anyone who reads this file.
@@ -231,8 +252,8 @@ const b64=s=>b64u(enc8(s));
 function myStats(){
  const id=slug((S.me||{}).name||""),lifts=mine();
  if(!id)throw "Pick who you are first.";
- if(!Object.keys(lifts).length)throw "Finish a workout first.";
- return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,rk:rankMap(lifts),xp:xpTotal(S.log),log:(S.log||[]).slice(0,200).map(({at,...w})=>w)}} // the exact workout time (at) stays on this phone, only the date is shared
+ if(!Object.keys(lifts).length&&!S.log.length)throw "Finish a workout first.";
+ return {id,name:S.me.name.trim().slice(0,20),updated:new Date().toLocaleDateString("en-CA"),lifts,rk:rankMap(),xp:xpTotal(S.log),log:(S.log||[]).slice(0,200).map(({at,bw,...w})=>w)}} // body weight (bw) never leaves this phone. The exact workout time (at) stays on this phone, only the date is shared
 async function publish(again){
  await key();
  players=await load();
@@ -376,19 +397,21 @@ function renderBoard(){
  {const my=slug((S.me||{}).name||""),opts=(players||[]).map(p=>[p.id,p.name]);
   if(my&&!opts.some(o=>o[0]==my))opts.unshift([my,S.me.name]);
   const who=view.rank&&opts.some(o=>o[0]==view.rank)?view.rank:my;
-  const rk=who==my?rankMap(mine()):(((players||[]).find(p=>p.id==who)||{}).rk||{});
+  const rk=who==my?rankMap():(((players||[]).find(p=>p.id==who)||{}).rk||{});
   box.append(rankCard(rk,opts,who,who==my))}
  if(players&&players.some(p=>p.locked)){const c=card("Locked");c.append(el("p","cue","Some files could not be decrypted."));box.append(c)}
  if(!players){box.append(el("p","sub","Loading..."));return}
  if(!players.length){const c=card("No one yet");c.append(el("p","cue","Open Settings, the gear at the top right, to sync your stats."));box.append(c);return}
  const lift=view.lift,pounds=(p,k="best")=>e1(p.lifts[lift]&&p.lifts[lift][k]);
  box.append(field("Lift",pick(Object.entries(LIFTS),lift,v=>{view.lift=v;view.auto=false;renderBoard()})));
- const table=(title,score,fmt)=>{const c=card(title),rows=players.map(p=>[p,score(p)]).filter(r=>r[1]!=null).sort((x,y)=>y[1]-x[1]);
-  if(!rows.length)c.append(el("p","cue","No numbers for this lift yet."));
-  rows.forEach(([p,v],i)=>{const l=el("div","line");l.append(el("span",null,(i+1)+". "+p.name),el("strong",null,fmt(v)));c.append(l)});box.append(c)};
+ const table=(title,score,fmt,wait)=>{const c=card(title),rows=players.map(p=>[p,score(p)]).filter(r=>r[1]!=null).sort((x,y)=>y[1]-x[1]);
+  if(!rows.length&&!wait)c.append(el("p","cue","No numbers for this lift yet."));
+  rows.forEach(([p,v],i)=>{const l=el("div","line");l.append(el("span",null,(i+1)+". "+p.name),el("strong",null,fmt(v)));c.append(l)});
+  if(wait)for(const p of players)if(!rows.some(r=>r[0]==p)){const l=el("div","line");l.append(el("span",null,p.name),el("span","sub",wait(p)));c.append(l)}
+  box.append(c)};
  {const me0=slug((S.me||{}).name||"");
-  table("Overall rank (fair across body weights)",p=>overallScore(p.id==me0?rankMap(mine()):p.rk),v=>rkName(Math.round(v))+" ("+v.toFixed(1)+")");
-  box.append(el("p","sub","Average rank across every muscle group you are ranked in. Heavier lifters get no head start, because ranks compare each lift to your own body weight."))}
+  table("Overall rank (fair across body weights)",p=>overallScore(p.id==me0?rankMap():p.rk),v=>rkName(Math.round(v))+" ("+v.toFixed(1)+")",p=>ranked(p.id==me0?rankMap():p.rk).length+" of "+NEED+" muscles ranked");
+  box.append(el("p","sub","Average rank across every muscle group you are ranked in, once you have at least 5 of the 8. Heavier lifters get no head start, because ranks compare each lift to your own body weight."))}
  {const me0=slug((S.me||{}).name||"");
   table("Level (most workouts)",p=>(p.id==me0?xpTotal(S.log):Math.max(p.xp||0,xpTotal(p.log)))||null,v=>"Level "+levelOf(v).lvl+" ("+v+" XP)")}
  table("Heaviest (raw pounds, not adjusted for body weight)",p=>pounds(p)||null,v=>Math.round(v)+" lb");

@@ -230,6 +230,7 @@ function openSwap(e){
 const dname=(p,d)=>((planOf(p).days[d])||{}).name||d||"";
 // double progression: hit the top of the rep range on every set at your top weight, then add weight
 function nudge(id,range,prev){
+ if(id=="apu")return null; // more weight means more help, so never suggest adding it
  const m=String(range).match(/(\d+)(?:\D+(\d+))?/);if(!m||!prev.length)return null;
  const lo=+m[1],hi=+(m[2]||m[1]),top=Math.max(...prev.map(s=>parseFloat(s.w)||0));
  if(!(top>0))return null;
@@ -295,7 +296,7 @@ for(const [id,name,n,reps,rest,base] of (one?[all[S.step]]:all)){
  if(prev.length)c.append(el("p","last","Last: "+prev.map(s=>(s.w||"-")+" x "+(s.r||"-")).join(", ")));
  const nz=nudge(id,reps,prev);
  if(nz)c.append(el("p","last","Next: "+nz.text));
- else if(!prev.length)c.append(el("p","last","First time: pick a weight you can do for "+reps+" reps with 2 left in the tank."));
+ else if(!prev.length)c.append(el("p","last",REPS.has(id)?"First time: do as many clean reps as you can with 2 left in the tank."+(id=="pu"?" Need help? Swap to the assisted pull-up.":""):"First time: pick a weight you can do for "+reps+" reps with 2 left in the tank."));
  const plh=el("p","last");if(BARBELL.has(id))c.append(plh);
  const showPlates=v=>{plh.textContent=platesFor(v)};
  const sets=S.draft[id]=S.draft[id]||[],cnt=n+((S.extra||{})[id]||0);
@@ -355,7 +356,8 @@ $("#finish").onclick=()=>{
  if(!Object.keys(sets).length)return sheet("Check off at least one set first.");
  sheet("Save this workout?","Save Workout",()=>{
  const pr=typeof prCheck=="function"?prCheck(sets):"",rbefore=typeof rankMap=="function"?rankMap():{},ids=Object.keys(sets),ebefore=typeof exRanks=="function"?exRanks(ids):{},xbefore=xpTotal(S.log);
- const entry={date:new Date().toLocaleDateString(),at:Date.now(),plan:S.plan,day:S.day,sets},old=S.editing!=null?S.log[S.editing]:null;
+ const entry={date:new Date().toLocaleDateString(),at:Date.now(),plan:S.plan,day:S.day,sets},old=S.editing!=null?S.log[S.editing]:null,bw=old?old.bw:+(S.me||{}).bw;
+ if(bw>0)entry.bw=bw; // what I weighed that day, for ranks. It stays on this phone
  if(old){entry.date=old.date;entry.at=old.at||entry.at;S.gone=(S.gone||[]).concat(logKey(old)).slice(-300);S.log[S.editing]=entry;S.gone=S.gone.filter(k=>k!=logKey(entry));rebuildLast();S.plan=S.prevPlan||S.plan;S.day=S.prevDay||S.day;S.editing=null}
  else{S.log.unshift(entry);Object.assign(S.last,sets)}
  for(const id of dayIds(entry.plan,entry.day)){delete S.draft[id];if(S.extra)delete S.extra[id]}
