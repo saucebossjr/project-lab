@@ -20,10 +20,15 @@ async function run(w){
  const c=[.5,1,1.25,1.5,2];
  ok(ev("rkFromRatio(0,[.5,1,1.25,1.5,2])")===0,"zero ratio is unranked");
  ok(ev("rkFromRatio(.2,[.5,1,1.25,1.5,2])")===1,"below Beginner is the first division");
- ok(ev("rkFromRatio(.5,[.5,1,1.25,1.5,2])")===1,"exactly Beginner is Bronze 5");
- ok(ev("rkFromRatio(1,[.5,1,1.25,1.5,2])")===6,"exactly Novice starts Silver 5");
- ok(ev("rkFromRatio(2,[.5,1,1.25,1.5,2])")===21,"exactly Elite starts Diamond 5 (v=21)");
- ok(ev("rkFromRatio(2.2,[.5,1,1.25,1.5,2])")===26,"10 percent above Elite starts Master");
+ ok(ev("rkFromRatio(.65,[.5,1,1.25,1.5,2])")===6,"Silver starts just above Beginner");
+ ok(ev("rkFromRatio(.86,[.5,1,1.25,1.5,2])")===11,"Gold starts below Novice");
+ ok(ev("rkFromRatio(1.25,[.5,1,1.25,1.5,2])")===21,"exactly Intermediate starts Diamond 5 (v=21)");
+ ok(ev("rkFromRatio(1.5,[.5,1,1.25,1.5,2])")===26,"exactly Advanced starts Master");
+ ok(ev("rkFromRatio(1.96,[.5,1,1.25,1.5,2])")===36,"just under Elite is Champion");
+ const bpr=(bw,max)=>{ev("S.me={name:'Tester',sex:'m',bw:'"+bw+"'}");return ev("rkTier(rankAt('bp',"+max+"))")};
+ ok(bpr(180,160)===2&&bpr(180,225)===4&&bpr(180,315)===6,"at 180 lb: a 160 bench is Gold, 225 is Diamond, 315 is Grandmaster");
+ ok(bpr(250,195)===2&&bpr(250,315)>=4,"at 250 lb: Gold bench is under 200 and 315 is at least Diamond");
+ ok(ev("Object.keys(CAT).filter(stdOf).every(id=>['m','f'].every(s=>{const b=rkBounds(stdOf(id)[s]);return b.every((x,i)=>!i||x>=b[i-1])}))"),"tiers are in order for every exercise");
  ok(ev("rkFromRatio(99,[.5,1,1.25,1.5,2])")===36,"far above Elite caps at Champion");
  let mono=true,prev=0;for(let r=.01;r<4;r+=.01){const v=ev("rkFromRatio("+r+",[.5,1,1.25,1.5,2])");if(v<prev)mono=false;prev=v}
  ok(mono,"a higher ratio never gives a lower rank");
